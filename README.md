@@ -21,11 +21,13 @@ This plugin writes that for every operation in your spec, and keeps it in sync w
 
 ## Install
 
-It isn't on npm yet. Install it from GitHub, inside a TanStack Start project:
+In a TanStack Start project:
 
 ```sh
-npm install -D @hey-api/openapi-ts@0.99.0 github:PSHESHIK/hey-api-tanstack-start
+npm install -D @hey-api/openapi-ts@0.99.0 hey-api-tanstack-start
 ```
+
+If npm can't find the package yet, install it from GitHub with `github:PSHESHIK/hey-api-tanstack-start` instead.
 
 ## Use
 
