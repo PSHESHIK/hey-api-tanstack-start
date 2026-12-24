@@ -1,0 +1,63 @@
+import type { DefinePlugin, IR, Plugin } from '@hey-api/openapi-ts';
+
+import type { TanStackStartImports } from './imports.js';
+
+export type Framework = 'react' | 'solid';
+
+export interface MiddlewareImport {
+  /** Module to import from, written exactly as it should appear in the generated file. */
+  from: string;
+  /** Named export holding the middleware. */
+  name: string;
+}
+
+interface Options {
+  /**
+   * Choose which operations get a server function. Return `false` to leave one out.
+   *
+   * Every server function is a public endpoint of your app, so leave out
+   * anything the browser should not be able to call.
+   *
+   * @default () => true
+   */
+  filter: (operation: IR.OperationObject) => boolean;
+  /**
+   * Which TanStack Start package to import `createServerFn` from.
+   *
+   * @default 'react'
+   */
+  framework: Framework;
+  /**
+   * Middleware attached to every generated server function, in order.
+   *
+   * @default []
+   */
+  middleware: ReadonlyArray<MiddlewareImport>;
+  /**
+   * Name of each server function. `{{name}}` is the operation ID.
+   *
+   * @default '{{name}}Fn'
+   */
+  naming: string | ((operationId: string) => string);
+  /**
+   * TanStack Start checks at the type level that inputs and outputs can be
+   * serialized. Set to `false` if your spec has types that fail the check,
+   * such as responses without a schema.
+   *
+   * @default true
+   */
+  strict: boolean;
+}
+
+interface PluginName {
+  name: 'tanstack-start';
+}
+
+export type UserConfig = PluginName &
+  Plugin.Hooks &
+  Plugin.UserExports &
+  Partial<Options>;
+
+export type Config = PluginName & Plugin.Hooks & Plugin.Exports & Options;
+
+export type TanStackStartPlugin = DefinePlugin<UserConfig, Config, never, TanStackStartImports>;

@@ -1,0 +1,156 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { createClient, type UserConfig as HeyApiConfig } from '@hey-api/openapi-ts';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { defineConfig, type UserConfig } from '../src/index.js';
+
+const root = join(import.meta.dirname, '..');
+const tmp = join(root, '.tmp', 'test');
+
+type Options = Omit<UserConfig, 'name'>;
+
+async function generate(
+  name: string,
+  options: Options = {},
+  plugins: NonNullable<HeyApiConfig['plugins']> = ['@hey-api/client-fetch'],
+) {
+  const output = join(tmp, name);
+  await createClient({
+    input: join(root, 'test/fixtures/api.json'),
+    logs: { level: 'silent' },
+    output: { module: { extension: '' }, path: output },
+    plugins: [...plugins, defineConfig(options)],
+  });
+  return readFileSync(join(output, 'tanstack-start.gen.ts'), 'utf8');
+}
+
+/** Type-checks a file placed next to the generated output. */
+function typecheck(name: string, source: string) {
+  const file = join(tmp, name, 'usage.ts');
+  writeFileSync(file, source);
+  try {
+    execFileSync(
+      process.execPath,
+      [
+        join(root, 'node_modules/typescript/bin/tsc'),
+        ...'--noEmit --strict --skipLibCheck --module esnext --moduleResolution bundler --target es2022 --lib es2022,dom,dom.iterable'.split(
+          ' ',
+        ),
+        file,
+      ],
+      { encoding: 'utf8' },
+    );
+    return '';
+  } catch (error) {
+    return (error as { stdout: string }).stdout;
+  }
+}
+
+const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+beforeAll(() => {
+  rmSync(tmp, { force: true, recursive: true });
+  mkdirSync(tmp, { recursive: true });
+});
+afterAll(() => rmSync(tmp, { force: true, recursive: true }));
+
+describe('tanstack-start plugin', () => {
+  it('generates server functions that type-check', async () => {
+    const code = await generate('default');
+    expect(code).toMatchSnapshot();
+    const errors = typecheck(
+      'default',
+      `import { createPetFn, getHealthFn, getPetFn, listPetsFn } from './tanstack-start.gen';
+const pet = await getPetFn({ data: { headers: { 'X-Tenant': 'a' }, path: { petId: 1 } } });
+export const name: string = pet.name;
+export const ok: boolean = (await getHealthFn()).ok;
+await listPetsFn();
+await listPetsFn({ data: { query: { limit: 1 } } });
+await createPetFn({ data: { body: { name: 'Rex' } } });
+// @ts-expect-error petId is a number
+await getPetFn({ data: { headers: { 'X-Tenant': 'a' }, path: { petId: 'x' } } });
+// @ts-expect-error input is required
+await createPetFn();
+// @ts-expect-error baseUrl must not be accepted from the browser
+await createPetFn({ data: { baseUrl: 'https://evil.example', body: { name: 'Rex' } } });
+`,
+    );
+    expect(errors).toBe('');
+  });
+
+  it('skips operations that cannot be serialized and says why', async () => {
+    warn.mockClear();
+    const code = await generate('skipped');
+    expect(code).not.toMatch(/getPhoto|uploadPhoto|watchEvents/);
+    expect(warn.mock.calls.map(([message]) => message)).toEqual([
+      '[tanstack-start] skipped getPhoto: binary responses are not supported yet',
+      '[tanstack-start] skipped uploadPhoto: file uploads are not supported yet',
+      '[tanstack-start] skipped watchEvents: event streams are not supported yet',
+    ]);
+  });
+
+  it('never spreads browser input into the SDK call', async () => {
+    const code = await generate('spread');
+    expect(code).not.toContain('...');
+  });
+
+  it('applies filter, naming, strict and framework', async () => {
+    const code = await generate('options', {
+      filter: (operation) => operation.method === 'get',
+      framework: 'solid',
+      naming: 'server_{{name}}',
+      strict: false,
+    });
+    expect(code).toContain("from '@tanstack/solid-start'");
+    expect(code).toContain('serverListPets');
+    expect(code).toContain("{ method: 'GET', strict: false }");
+    expect(code).not.toMatch(/createPet|deletePet/);
+    expect(typecheck('options', "import './tanstack-start.gen';")).toBe('');
+  });
+
+  it('attaches middleware in order', async () => {
+    const code = await generate('middleware', {
+      middleware: [
+        { from: './mw', name: 'log' },
+        { from: './mw', name: 'auth' },
+      ],
+    });
+    expect(code).toContain('.middleware([log, auth])');
+    writeFileSync(
+      join(tmp, 'middleware', 'mw.ts'),
+      `import { createMiddleware } from '@tanstack/react-start';
+export const log = createMiddleware({ type: 'function' }).server(({ next }) => next());
+export const auth = createMiddleware({ type: 'function' }).server(({ next }) => next());
+`,
+    );
+    expect(typecheck('middleware', "import './tanstack-start.gen';")).toBe('');
+  });
+
+  it.each([
+    ['data', [{ name: '@hey-api/client-fetch' }, { name: '@hey-api/sdk', responseStyle: 'data' }]],
+    ['axios', ['@hey-api/client-axios']],
+    ['zod', ['@hey-api/client-fetch', 'zod', { name: '@hey-api/sdk', validator: true }]],
+    [
+      'classes',
+      ['@hey-api/client-fetch', { name: '@hey-api/sdk', operations: { strategy: 'single' } }],
+    ],
+  ] as Array<[string, NonNullable<HeyApiConfig['plugins']>]>)(
+    'works with the %s setup',
+    async (name, plugins) => {
+      const code = await generate(name, {}, plugins);
+      expect(code).toMatchSnapshot();
+      expect(
+        typecheck(
+          name,
+          `import { getPetFn } from './tanstack-start.gen';
+const pet = await getPetFn({ data: { headers: { 'X-Tenant': 'a' }, path: { petId: 1 } } });
+export const name: string = pet.name;
+`,
+        ),
+      ).toBe('');
+    },
+  );
+});

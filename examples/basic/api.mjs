@@ -1,0 +1,22 @@
+// A tiny stand-in for the real API. It only answers requests that carry the
+// secret token, which the browser never sees.
+import { createServer } from 'node:http';
+
+const pets = [{ id: 1, name: 'Rex' }, { id: 2, name: 'Milo' }];
+
+createServer(async (req, res) => {
+  const send = (status, body) => {
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  if (req.headers.authorization !== 'Bearer demo-secret') return send(401, { message: 'no token' });
+  if (req.method === 'POST') {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const pet = { id: pets.length + 1, name: JSON.parse(raw).name };
+    pets.push(pet);
+    return send(201, pet);
+  }
+  const limit = Number(new URL(req.url, 'http://x').searchParams.get('limit')) || pets.length;
+  send(200, pets.slice(0, limit));
+}).listen(4000, () => console.log('API on http://localhost:4000'));

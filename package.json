@@ -1,0 +1,61 @@
+{
+  "name": "hey-api-tanstack-start",
+  "version": "0.1.0",
+  "description": "A Hey API plugin that generates type-safe TanStack Start server functions from your OpenAPI spec, so you don't have to write them by hand.",
+  "keywords": [
+    "codegen",
+    "hey-api",
+    "openapi",
+    "openapi-ts",
+    "server-functions",
+    "tanstack",
+    "tanstack-start",
+    "typescript"
+  ],
+  "homepage": "https://github.com/PSHESHIK/hey-api-tanstack-start#readme",
+  "bugs": "https://github.com/PSHESHIK/hey-api-tanstack-start/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PSHESHIK/hey-api-tanstack-start.git"
+  },
+  "license": "MIT",
+  "author": "PSHESHIK",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@hey-api/openapi-ts": ">=0.99.0 <0.100.0"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@tanstack/react-start": "^1.170.3",
+    "@tanstack/solid-start": "^1.170.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "axios": "^1.23.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "solid-js": "^1.9.21",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}

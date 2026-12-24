@@ -1,0 +1,8 @@
+node_modules
+dist
+.tmp
+src/client
+routes.gen.ts
+routeTree.gen.ts
+.tanstack
+package-lock.json
