@@ -1,6 +1,6 @@
 # Basic example
 
-A TanStack Start app that lists and adds pets through generated server functions and TanStack Query.
+A TanStack Start app that lists and adds pets through generated server functions and TanStack Query, and shows changes live.
 
 Run this in the repository root first, to build the plugin:
 

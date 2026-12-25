@@ -13,11 +13,17 @@ export function isUpload({ body }: IR.OperationObject): boolean {
   return body.type === 'form-data' || body.type === 'octet-stream' || isBinary(body.schema);
 }
 
+/** Whether the SDK returns a live stream of events. Hey API decides it the same way. */
+export function isEventStream({ responses }: IR.OperationObject): boolean {
+  return Object.values(responses ?? {}).some(
+    (response) => response?.mediaType === 'text/event-stream',
+  );
+}
+
 /** Why an operation can't cross the server function boundary, if it can't. */
 export function unsupportedReason(operation: IR.OperationObject): string | undefined {
   for (const [status, response] of Object.entries(operation.responses ?? {})) {
     if (!response || !(status.startsWith('2') || status === 'default')) continue;
-    if (response.mediaType === 'text/event-stream') return 'event streams are not supported yet';
     if (isBinary(response.schema) || binaryMediaType.test(response.mediaType ?? '')) {
       return 'binary responses are not supported yet';
     }

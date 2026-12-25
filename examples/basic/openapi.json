@@ -67,6 +67,24 @@
         }
       }
     },
+    "/pets/events": {
+      "get": {
+        "operationId": "watchPets",
+        "summary": "Watch pets being added or changed",
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/pets/{petId}/photo": {
       "put": {
         "operationId": "uploadPhoto",

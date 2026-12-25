@@ -2,7 +2,7 @@
 
 A [Hey API](https://heyapi.dev) plugin that generates type-safe [TanStack Start](https://tanstack.com/start) server functions from your OpenAPI spec, so you don't have to write them by hand.
 
-> **Early release (v0.3).** Hey API marks its plugin API as unstable, so this plugin is pinned to `@hey-api/openapi-ts` 0.99.x. This is a community project, not affiliated with Hey API or TanStack.
+> **Early release (v0.4).** Hey API marks its plugin API as unstable, so this plugin is pinned to `@hey-api/openapi-ts` 0.99.x. This is a community project, not affiliated with Hey API or TanStack.
 
 ## Why
 
@@ -30,7 +30,7 @@ npm install -D @hey-api/openapi-ts@0.99.0 typescript@6
 
 Hey API 0.99 needs TypeScript 5.5 to 6. It crashes on TypeScript 7.
 
-The plugin is published on GitHub only. It is a normal dependency, not a dev one, because generated code that sends cookies or files imports a few small helpers from it. To stay on one version, install a packed `.tgz` file from the [releases](https://github.com/PSHESHIK/hey-api-tanstack-start/releases) instead.
+The plugin is published on GitHub only. It is a normal dependency, not a dev one, because generated code that handles cookies, files or event streams imports a few small helpers from it. To stay on one version, install a packed `.tgz` file from the [releases](https://github.com/PSHESHIK/hey-api-tanstack-start/releases) instead.
 
 ## Use
 
@@ -85,7 +85,7 @@ createPet.mutate({ body: { name: 'Bella' } });
 
 `listPetsOptions()` without an input matches every cached `listPets` query. When an operation needs an input, use its ID to do the same: `invalidateQueries({ queryKey: ['getPet'] })`.
 
-Upload mutations take the plain input and call `toFormData` for you. Read operations with cookie parameters get no Query helper, because query keys can end up in the page's HTML. Infinite queries are not generated.
+Upload mutations take the plain input and call `toFormData` for you. Read operations with cookie parameters get no Query helper, because query keys can end up in the page's HTML. Event streams get none either, and infinite queries are not generated.
 
 If your middleware throws redirects, or you want data loaded on the server to reach the browser, add [`@tanstack/react-router-ssr-query`](https://tanstack.com/router/latest/docs/integrations/query) as the example app does.
 
@@ -114,6 +114,30 @@ If you use the Zod plugin, it [treats files as strings](https://github.com/hey-a
 ```
 
 Your server reads the whole upload into memory before it passes it on, so limit the request size if you accept large files.
+
+### Event streams
+
+Operations that respond with `text/event-stream` send their events to the browser as they arrive. Read them with `readEvents`:
+
+```ts
+import { readEvents } from 'hey-api-tanstack-start/runtime';
+
+for await (const event of readEvents(watchPetsFn)) {
+  console.log(event.name);
+}
+```
+
+If the operation has an input, pass it next to the options that `readEvents` gives you:
+
+```ts
+readEvents((options) => chatFn({ ...options, data: { body: { prompt: 'Hi' } } }));
+```
+
+Leaving the loop closes the connection, all the way to your API. To stop from outside the loop, for example when a component unmounts, pass an `AbortSignal` as the second argument. The [example app](examples/basic/src/routes/index.tsx) does this.
+
+The loop throws when the API or the connection fails. It does not reconnect, so call `readEvents` again if you want that.
+
+Some APIs, such as OpenAI's, offer JSON and a stream on the same endpoint. Hey API then generates the JSON version. Remove the JSON response with [`parser.patch`](https://heyapi.dev/openapi-ts/configuration/parser) to get the stream.
 
 ### Cookies
 
@@ -162,13 +186,13 @@ The generated code forwards only the body, path, query, headers and cookies your
 
 ## Not supported yet
 
-Binary responses and event streams are skipped, with a message that names each one.
+Binary responses are skipped, with a message that names each one.
 
 ## What is tested
 
 CI type-checks the generated code with the fetch and axios clients, Zod, class-based SDKs, both response styles and the TanStack Query helpers, and builds the React example. The Solid option is only type-checked.
 
-Checked once by hand: the public specs of eight APIs, including GitHub, GitLab and Stripe (v0.3.0), and live calls to crates.io and GitLab (v0.2.1).
+Checked once by hand: the public specs of eight APIs, including GitHub, GitLab and Stripe (v0.4.0), and live calls to crates.io and GitLab (v0.2.1).
 
 ## Contributing
 

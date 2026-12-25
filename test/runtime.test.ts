@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fromFormData, serializeCookies, toFormData } from '../src/runtime.js';
+import {
+  fromFormData,
+  readEvents,
+  serializeCookies,
+  type StreamCallOptions,
+  toEventStream,
+  toFormData,
+} from '../src/runtime.js';
 
 describe('toFormData and fromFormData', () => {
   it('round-trips files next to other values', async () => {
@@ -42,5 +49,103 @@ describe('serializeCookies', () => {
     expect(serializeCookies({ theme: 'x; admin=1\r\nX-Evil: 1' })).toBe(
       'theme=x%3B%20admin%3D1%0D%0AX-Evil%3A%201',
     );
+  });
+});
+
+describe('toEventStream', () => {
+  it('passes events on and ends', async () => {
+    const reader = toEventStream(async () => ({
+      stream: (async function* () {
+        yield 1;
+        yield 2;
+      })(),
+    })).getReader();
+    expect(await reader.read()).toEqual({ done: false, value: 1 });
+    expect(await reader.read()).toEqual({ done: false, value: 2 });
+    expect((await reader.read()).done).toBe(true);
+  });
+
+  it('fails when the SDK reports an error', async () => {
+    const reader = toEventStream(async ({ onSseError }) => ({
+      stream: (async function* () {
+        yield 1;
+        onSseError(new Error('SSE failed: 401'));
+      })(),
+    })).getReader();
+    expect(await reader.read()).toEqual({ done: false, value: 1 });
+    await expect(reader.read()).rejects.toThrow('SSE failed: 401');
+  });
+
+  it('aborts the request to the API when it is cancelled, even between events', async () => {
+    let signal: AbortSignal | undefined;
+    const reader = toEventStream(async (options) => {
+      signal = options.signal;
+      return {
+        stream: (async function* () {
+          yield await new Promise<number>(() => {});
+        })(),
+      };
+    }).getReader();
+    void reader.read();
+    await vi.waitFor(() => expect(signal).toBeDefined());
+    await reader.cancel();
+    expect(signal!.aborted).toBe(true);
+  });
+});
+
+describe('readEvents', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A call whose events and connection are controlled separately, as in TanStack Start. */
+  function fakeCall() {
+    let events!: ReadableStreamDefaultController<number>;
+    let connection!: ReadableStreamDefaultController<Uint8Array>;
+    let signal!: AbortSignal;
+    const body = new ReadableStream<Uint8Array>({ start: (c) => void (connection = c) });
+    vi.stubGlobal('fetch', async () => new Response(body));
+    const call = async (options: StreamCallOptions) => {
+      signal = options.signal;
+      await options.fetch('http://localhost');
+      return new ReadableStream<number>({ start: (c) => void (events = c) });
+    };
+    return { call, connection: () => connection, events: () => events, signal: () => signal };
+  }
+
+  it('closes the connection when the loop is left', async () => {
+    const fake = fakeCall();
+    const iterator = readEvents(fake.call);
+    const first = iterator.next();
+    await vi.waitFor(() => fake.events().enqueue(1));
+    expect((await first).value).toBe(1);
+    expect(fake.signal().aborted).toBe(false);
+    await iterator.return();
+    expect(fake.signal().aborted).toBe(true);
+  });
+
+  it('ends quietly when aborted while waiting', async () => {
+    const fake = fakeCall();
+    const controller = new AbortController();
+    const next = readEvents(fake.call, controller.signal).next();
+    await vi.waitFor(() => expect(fake.events()).toBeDefined());
+    controller.abort();
+    expect(await next).toEqual({ done: true, value: undefined });
+    expect(fake.signal().aborted).toBe(true);
+  });
+
+  it('fails when the connection is lost, after the events that arrived', async () => {
+    const fake = fakeCall();
+    const iterator = readEvents(fake.call);
+    const first = iterator.next();
+    await vi.waitFor(() => fake.events().enqueue(1));
+    fake.events().enqueue(2);
+    fake.connection().error(new Error('network'));
+    expect((await first).value).toBe(1);
+    expect((await iterator.next()).value).toBe(2);
+    await expect(iterator.next()).rejects.toThrow('connection was lost');
+  });
+
+  it('passes on errors of the call', async () => {
+    const failing = readEvents(() => Promise.reject(new Error('no access')));
+    await expect(failing.next()).rejects.toThrow('no access');
   });
 });

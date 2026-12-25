@@ -1,6 +1,6 @@
 {
   "name": "hey-api-tanstack-start",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A Hey API plugin that generates type-safe TanStack Start server functions from your OpenAPI spec, so you don't have to write them by hand.",
   "keywords": [
     "codegen",

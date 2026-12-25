@@ -20,6 +20,7 @@ export function tanStackStartImports(plugin: PluginInstance) {
     ),
     queryOptions: factory.register('queryOptions', { external: `@tanstack/${framework}-query` }),
     serializeCookies: factory.register('serializeCookies', { external: runtime }),
+    toEventStream: factory.register('toEventStream', { external: runtime }),
     toFormData: factory.register('toFormData', { external: runtime }),
     TypedFormData: factory.register('TypedFormData', { external: runtime, kind: 'type' }),
   };

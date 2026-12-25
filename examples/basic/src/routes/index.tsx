@@ -1,10 +1,13 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
+import { readEvents } from 'hey-api-tanstack-start/runtime';
+import { useEffect, useState } from 'react';
 
 import {
   createPetMutation,
   listPetsOptions,
   uploadPhotoMutation,
+  watchPetsFn,
 } from '../client/tanstack-start.gen';
 
 const petsOptions = listPetsOptions({ query: { limit: 50 } });
@@ -39,6 +42,22 @@ function Home() {
         ))}
       </ul>
       <button onClick={() => createPet.mutate({ body: { name: 'Bella' } })}>Add Bella</button>
+      <LatestChange />
     </main>
   );
+}
+
+function LatestChange() {
+  const [message, setMessage] = useState('Nothing yet');
+  useEffect(() => {
+    const controller = new AbortController();
+    const watch = async () => {
+      for await (const pet of readEvents(watchPetsFn, controller.signal)) {
+        setMessage(`${pet.name} was added or changed`);
+      }
+    };
+    watch().catch((error: Error) => setMessage(error.message));
+    return () => controller.abort();
+  }, []);
+  return <p>Latest change: {message}</p>;
 }

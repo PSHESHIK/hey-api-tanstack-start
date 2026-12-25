@@ -3,6 +3,10 @@
 import { createServer } from 'node:http';
 
 const pets = [{ id: 1, name: 'Rex' }, { id: 2, name: 'Milo' }];
+const watchers = new Set();
+const announce = (pet) => {
+  for (const res of watchers) res.write(`data: ${JSON.stringify(pet)}\n\n`);
+};
 
 createServer(async (req, res) => {
   const send = (status, body) => {
@@ -10,6 +14,17 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(body));
   };
   if (req.headers.authorization !== 'Bearer demo-secret') return send(401, { message: 'no token' });
+  if (req.url === '/pets/events') {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.flushHeaders();
+    watchers.add(res);
+    console.log(`watching: ${watchers.size}`);
+    res.on('close', () => {
+      watchers.delete(res);
+      console.log(`watching: ${watchers.size}`);
+    });
+    return;
+  }
   if (req.method === 'PUT') {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -20,6 +35,7 @@ createServer(async (req, res) => {
     if (!pet) return send(404, { message: 'no such pet' });
     const photo = form.get('photo');
     pet.photo = `${photo.name}, ${photo.size} bytes`;
+    announce(pet);
     return send(200, pet);
   }
   if (req.method === 'POST') {
@@ -27,6 +43,7 @@ createServer(async (req, res) => {
     for await (const chunk of req) raw += chunk;
     const pet = { id: pets.length + 1, name: JSON.parse(raw).name };
     pets.push(pet);
+    announce(pet);
     return send(201, pet);
   }
   const limit = Number(new URL(req.url, 'http://x').searchParams.get('limit')) || pets.length;

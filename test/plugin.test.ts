@@ -70,8 +70,8 @@ describe('tanstack-start plugin', () => {
     expect(defaultCode).toMatchSnapshot();
     const errors = typecheck(
       'default',
-      `import { toFormData } from 'hey-api-tanstack-start/runtime';
-import { createPetFn, getHealthFn, getPetFn, getSessionFn, getThemeFn, listPetsFn, uploadPhotoFn, uploadRawFn } from './tanstack-start.gen';
+      `import { readEvents, toFormData } from 'hey-api-tanstack-start/runtime';
+import { chatFn, createPetFn, getHealthFn, getPetFn, getSessionFn, getThemeFn, listPetsFn, uploadPhotoFn, uploadRawFn, watchEventsFn } from './tanstack-start.gen';
 const file = new File(['x'], 'x.png');
 await uploadPhotoFn({ data: toFormData({ body: { file }, path: { petId: 1 } }) });
 await uploadRawFn({ data: toFormData({ body: file, path: { petId: 1 } }) });
@@ -80,6 +80,10 @@ await uploadPhotoFn({ data: toFormData({ body: { file }, path: { petId: 'x' } })
 // @ts-expect-error file is required
 await uploadPhotoFn({ data: toFormData({ body: {}, path: { petId: 1 } }) });
 await getThemeFn();
+for await (const event of readEvents(watchEventsFn)) event.trim();
+for await (const { text } of readEvents((options) => chatFn({ ...options, data: { body: { prompt: 'Hi' } } }))) text.trim();
+// @ts-expect-error prompt is a string
+readEvents((options) => chatFn({ ...options, data: { body: { prompt: 1 } } }));
 await getSessionFn({ data: { cookies: { session_id: 'abc' } } });
 // @ts-expect-error session_id is required
 await getSessionFn({ data: { cookies: {} } });
@@ -101,10 +105,9 @@ await createPetFn({ data: { baseUrl: 'https://evil.example', body: { name: 'Rex'
   });
 
   it('skips operations that cannot be serialized and says why', () => {
-    expect(defaultCode).not.toMatch(/getBadge|getPhoto|watchEvents/);
+    expect(defaultCode).not.toMatch(/getBadge|getPhoto/);
     expect(defaultWarnings).toEqual([
       '[tanstack-start] skipped getPhoto: binary responses are not supported yet',
-      '[tanstack-start] skipped watchEvents: event streams are not supported yet',
       '[tanstack-start] skipped getBadge: binary responses are not supported yet',
     ]);
   });
@@ -219,7 +222,9 @@ export const auth = createMiddleware({ type: 'function' }).server(({ next }) => 
       expect(
         typecheck(
           name,
-          `import { getPetFn } from './tanstack-start.gen';
+          `import { readEvents } from 'hey-api-tanstack-start/runtime';
+import { chatFn, getPetFn } from './tanstack-start.gen';
+for await (const { text } of readEvents((options) => chatFn({ ...options, data: { body: { prompt: 'Hi' } } }))) text.trim();
 const pet = await getPetFn({ data: { headers: { 'X-Tenant': 'a' }, path: { petId: 1 } } });
 export const name: string = pet.name;
 `,
