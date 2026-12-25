@@ -2,6 +2,10 @@
 
 A TanStack Start app that lists and adds pets through generated server functions and TanStack Query, and shows changes live.
 
+![The app: a dog and a cat as cards, a form for adding a pet, and a list of latest changes](screenshot.png)
+
+The calls to the generated code are all in [`src/routes/index.tsx`](src/routes/index.tsx).
+
 Run this in the repository root first, to build the plugin:
 
 ```sh
