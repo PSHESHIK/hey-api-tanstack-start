@@ -24,11 +24,11 @@ This plugin writes that for every operation in your spec, and keeps it in sync w
 In a TanStack Start project:
 
 ```sh
-npm install https://github.com/PSHESHIK/hey-api-tanstack-start/releases/download/v0.2.0/hey-api-tanstack-start-0.2.0.tgz
+npm install github:PSHESHIK/hey-api-tanstack-start
 npm install -D @hey-api/openapi-ts@0.99.0
 ```
 
-Releases are published on GitHub only. The first package is a normal dependency, not a dev one, because generated code that sends cookies or files imports a few small helpers from it.
+The plugin is published on GitHub only. It is a normal dependency, not a dev one, because generated code that sends cookies or files imports a few small helpers from it. To stay on one version, install a packed `.tgz` file from the [releases](https://github.com/PSHESHIK/hey-api-tanstack-start/releases) instead, when there is one.
 
 ## Use
 
