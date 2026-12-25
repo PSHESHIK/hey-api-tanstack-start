@@ -10,6 +10,18 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(body));
   };
   if (req.headers.authorization !== 'Bearer demo-secret') return send(401, { message: 'no token' });
+  if (req.method === 'PUT') {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const form = await new Response(Buffer.concat(chunks), {
+      headers: { 'content-type': req.headers['content-type'] },
+    }).formData();
+    const pet = pets.find(({ id }) => id === Number(req.url.split('/')[2]));
+    if (!pet) return send(404, { message: 'no such pet' });
+    const photo = form.get('photo');
+    pet.photo = `${photo.name}, ${photo.size} bytes`;
+    return send(200, pet);
+  }
   if (req.method === 'POST') {
     let raw = '';
     for await (const chunk of req) raw += chunk;

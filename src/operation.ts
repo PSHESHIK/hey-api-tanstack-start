@@ -1,47 +1,49 @@
 import type { IR } from '@hey-api/openapi-ts';
 
-const groups = ['path', 'query'] as const;
-
 type ParameterGroup = keyof IR.ParametersObject;
 
-function isGroupRequired(operation: IR.OperationObject, group: ParameterGroup): boolean {
-  return Object.values(operation.parameters?.[group] ?? {}).some((param) => param.required);
+const isBinary = (schema: IR.SchemaObject) => schema.format === 'binary';
+
+/** Uploads travel as `FormData`, because files can't be serialized any other way. */
+export function isUpload({ body }: IR.OperationObject): boolean {
+  if (!body) return false;
+  return body.type === 'form-data' || body.type === 'octet-stream' || isBinary(body.schema);
 }
 
 /** Why an operation can't cross the server function boundary, if it can't. */
 export function unsupportedReason(operation: IR.OperationObject): string | undefined {
-  if (operation.body?.type === 'form-data' || operation.body?.type === 'octet-stream') {
-    return 'file uploads are not supported yet';
-  }
   for (const [status, response] of Object.entries(operation.responses ?? {})) {
     if (!response || !(status.startsWith('2') || status === 'default')) continue;
     if (response.mediaType === 'text/event-stream') return 'event streams are not supported yet';
-    if (response.schema.format === 'binary') return 'binary responses are not supported yet';
+    if (isBinary(response.schema)) return 'binary responses are not supported yet';
   }
   return undefined;
 }
 
 export interface InputField {
-  /** Declared header names. Only set for the `headers` field. */
-  headers?: ReadonlyArray<string>;
-  key: 'body' | 'headers' | 'path' | 'query';
+  key: 'body' | 'cookies' | 'headers' | 'path' | 'query';
+  /** Declared parameters. Only set for `cookies` and `headers`. */
+  parameters: ReadonlyArray<IR.ParameterObject>;
   required: boolean;
 }
+
+const groups: ReadonlyArray<[InputField['key'], ParameterGroup]> = [
+  ['cookies', 'cookie'],
+  ['headers', 'header'],
+  ['path', 'path'],
+  ['query', 'query'],
+];
 
 /** The request fields an operation declares. Nothing else is forwarded to the SDK. */
 export function inputFields(operation: IR.OperationObject): ReadonlyArray<InputField> {
   const fields: Array<InputField> = [];
-  if (operation.body) fields.push({ key: 'body', required: operation.body.required ?? false });
-  if (operation.parameters?.header) {
-    fields.push({
-      headers: Object.values(operation.parameters.header).map((param) => param.name),
-      key: 'headers',
-      required: isGroupRequired(operation, 'header'),
-    });
+  if (operation.body) {
+    fields.push({ key: 'body', parameters: [], required: operation.body.required ?? false });
   }
-  for (const group of groups) {
-    if (operation.parameters?.[group]) {
-      fields.push({ key: group, required: isGroupRequired(operation, group) });
+  for (const [key, group] of groups) {
+    const parameters = Object.values(operation.parameters?.[group] ?? {});
+    if (parameters.length) {
+      fields.push({ key, parameters, required: parameters.some((param) => param.required) });
     }
   }
   return fields;

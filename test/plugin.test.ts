@@ -63,7 +63,19 @@ describe('tanstack-start plugin', () => {
     expect(code).toMatchSnapshot();
     const errors = typecheck(
       'default',
-      `import { createPetFn, getHealthFn, getPetFn, listPetsFn } from './tanstack-start.gen';
+      `import { toFormData } from 'hey-api-tanstack-start/runtime';
+import { createPetFn, getHealthFn, getPetFn, getSessionFn, getThemeFn, listPetsFn, uploadPhotoFn, uploadRawFn } from './tanstack-start.gen';
+const file = new File(['x'], 'x.png');
+await uploadPhotoFn({ data: toFormData({ body: { file }, path: { petId: 1 } }) });
+await uploadRawFn({ data: toFormData({ body: file, path: { petId: 1 } }) });
+// @ts-expect-error petId is a number
+await uploadPhotoFn({ data: toFormData({ body: { file }, path: { petId: 'x' } }) });
+// @ts-expect-error file is required
+await uploadPhotoFn({ data: toFormData({ body: {}, path: { petId: 1 } }) });
+await getThemeFn();
+await getSessionFn({ data: { cookies: { session_id: 'abc' } } });
+// @ts-expect-error session_id is required
+await getSessionFn({ data: { cookies: {} } });
 const pet = await getPetFn({ data: { headers: { 'X-Tenant': 'a' }, path: { petId: 1 } } });
 export const name: string = pet.name;
 export const ok: boolean = (await getHealthFn()).ok;
@@ -84,10 +96,9 @@ await createPetFn({ data: { baseUrl: 'https://evil.example', body: { name: 'Rex'
   it('skips operations that cannot be serialized and says why', async () => {
     warn.mockClear();
     const code = await generate('skipped');
-    expect(code).not.toMatch(/getPhoto|uploadPhoto|watchEvents/);
+    expect(code).not.toMatch(/getPhoto|watchEvents/);
     expect(warn.mock.calls.map(([message]) => message)).toEqual([
       '[tanstack-start] skipped getPhoto: binary responses are not supported yet',
-      '[tanstack-start] skipped uploadPhoto: file uploads are not supported yet',
       '[tanstack-start] skipped watchEvents: event streams are not supported yet',
     ]);
   });
@@ -109,6 +120,11 @@ await createPetFn({ data: { baseUrl: 'https://evil.example', body: { name: 'Rex'
     expect(code).toContain("{ method: 'GET', strict: false }");
     expect(code).not.toMatch(/createPet|deletePet/);
     expect(typecheck('options', "import './tanstack-start.gen';")).toBe('');
+  });
+
+  it('keeps cookies out of URLs', async () => {
+    const code = await generate('cookies', { filter: ({ id }) => id === 'getSession' });
+    expect(code).toContain("createServerFn({ method: 'POST' })");
   });
 
   it('attaches middleware in order', async () => {

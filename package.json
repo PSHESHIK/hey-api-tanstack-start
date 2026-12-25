@@ -1,6 +1,6 @@
 {
   "name": "hey-api-tanstack-start",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A Hey API plugin that generates type-safe TanStack Start server functions from your OpenAPI spec, so you don't have to write them by hand.",
   "keywords": [
     "codegen",
@@ -26,6 +26,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -38,6 +42,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepare": "npm run build",
+    "pretest": "npm run build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -57,5 +62,10 @@
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",
     "zod": "^4.6.7"
+  },
+  "peerDependenciesMeta": {
+    "@hey-api/openapi-ts": {
+      "optional": true
+    }
   }
 }

@@ -6,7 +6,16 @@ export default defineConfig({
   output: { module: { extension: '' }, path: './src/client' },
   plugins: [
     { name: '@hey-api/client-fetch', runtimeConfigPath: './src/api-config' },
-    'zod',
+    {
+      name: 'zod',
+      // Hey API's Zod plugin treats files as strings, so correct that.
+      $resolvers: {
+        string: ({ $, schema, symbols }) =>
+          schema.format === 'binary'
+            ? $(symbols.z).attr('instanceof').call('Blob')
+            : undefined,
+      },
+    },
     { name: '@hey-api/sdk', validator: true },
     tanstackStart(),
   ],

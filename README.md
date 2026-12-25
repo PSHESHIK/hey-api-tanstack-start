@@ -2,7 +2,7 @@
 
 A [Hey API](https://heyapi.dev) plugin that generates type-safe [TanStack Start](https://tanstack.com/start) server functions from your OpenAPI spec, so you don't have to write them by hand.
 
-> **Early release (v0.1).** Hey API marks its plugin API as unstable, so this plugin is pinned to `@hey-api/openapi-ts` 0.99.x. This is a community project, not affiliated with Hey API or TanStack.
+> **Early release (v0.2).** Hey API marks its plugin API as unstable, so this plugin is pinned to `@hey-api/openapi-ts` 0.99.x. This is a community project, not affiliated with Hey API or TanStack.
 
 ## Why
 
@@ -24,10 +24,11 @@ This plugin writes that for every operation in your spec, and keeps it in sync w
 In a TanStack Start project:
 
 ```sh
-npm install -D @hey-api/openapi-ts@0.99.0 hey-api-tanstack-start
+npm install https://github.com/PSHESHIK/hey-api-tanstack-start/releases/download/v0.2.0/hey-api-tanstack-start-0.2.0.tgz
+npm install -D @hey-api/openapi-ts@0.99.0
 ```
 
-If npm can't find the package yet, install it from GitHub with `github:PSHESHIK/hey-api-tanstack-start` instead.
+Releases are published on GitHub only. The first package is a normal dependency, not a dev one, because generated code that sends cookies or files imports a few small helpers from it.
 
 ## Use
 
@@ -55,6 +56,40 @@ export const Route = createFileRoute('/pets/$petId')({
 
 There is a full app in [`examples/basic`](examples/basic).
 
+### File uploads
+
+TanStack Start can only send files as `FormData`. Wrap the input in `toFormData`, which keeps the type checking:
+
+```ts
+import { toFormData } from 'hey-api-tanstack-start/runtime';
+
+await uploadPhotoFn({
+  data: toFormData({ body: { photo: file }, path: { petId: 1 } }),
+});
+```
+
+If you use the Zod plugin, it [treats files as strings](https://github.com/hey-api/hey-api/issues/4265) and rejects them. Correct that in your config:
+
+```ts
+{
+  name: 'zod',
+  $resolvers: {
+    string: ({ $, schema, symbols }) =>
+      schema.format === 'binary' ? $(symbols.z).attr('instanceof').call('Blob') : undefined,
+  },
+},
+```
+
+Your server reads the whole upload into memory before it passes it on, so limit the request size if you accept large files.
+
+### Cookies
+
+Cookie parameters in your spec become a `cookies` field in the input:
+
+```ts
+await getSessionFn({ data: { cookies: { session_id: id } } });
+```
+
 ## Security: read this first
 
 **Every server function is a public endpoint of your app.** If your server adds an API token, anyone who can reach your app can call every generated function with that token, including the ones that delete things. So:
@@ -75,7 +110,7 @@ plugins: [
 ],
 ```
 
-The generated code forwards only the body, path, query and headers your spec declares. Other options, such as `baseUrl`, are dropped, so a caller can't redirect your token to another server.
+The generated code forwards only the body, path, query, headers and cookies your spec declares. Other options, such as `baseUrl`, are dropped, so a caller can't redirect your token to another server.
 
 ## Options
 
@@ -87,15 +122,15 @@ The generated code forwards only the body, path, query and headers your spec dec
 | `framework` | `'react'` | `'react'` or `'solid'`. |
 | `strict` | `true` | Set to `false` if types in your spec fail TanStack Start's serialization check. |
 
-`GET` and `HEAD` operations become `GET` server functions. Everything else becomes `POST`.
+`GET` and `HEAD` operations become `GET` server functions. Everything else becomes `POST`, and so do operations with cookie parameters, because `GET` puts the input in the URL.
 
 ## Not supported yet
 
-File uploads, binary responses and event streams are skipped, with a message that names each one. Cookie parameters are not forwarded.
+Binary responses and event streams are skipped, with a message that names each one.
 
 ## What is tested
 
-The test suite generates code and type-checks it with the fetch and axios clients, Zod validation, class-based SDKs and both response styles. The React example was also run in a browser. The Solid option is only type-checked.
+The test suite generates code and type-checks it with the fetch and axios clients, Zod validation, class-based SDKs and both response styles. The React example was also run in a browser, including an upload. The Solid option is only type-checked.
 
 ## Contributing
 
