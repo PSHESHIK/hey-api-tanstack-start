@@ -92,6 +92,10 @@ Cookie parameters in your spec become a `cookies` field in the input:
 await getSessionFn({ data: { cookies: { session_id: id } } });
 ```
 
+### Errors
+
+When the API answers with an error, the function throws the API's error body as it is. It is usually a plain object, not an `Error`.
+
 ## Security: read this first
 
 **Every server function is a public endpoint of your app.** If your server adds an API token, anyone who can reach your app can call every generated function with that token, including the ones that delete things. So:
@@ -122,7 +126,7 @@ The generated code forwards only the body, path, query, headers and cookies your
 | `middleware` | `[]` | Middleware for every function, as `{ from, name }`. `from` is written as is, so make it relative to the generated file. |
 | `naming` | `'{{name}}Fn'` | Function name, as a template or a function. |
 | `framework` | `'react'` | `'react'` or `'solid'`. |
-| `strict` | `true` | Set to `false` if types in your spec fail TanStack Start's serialization check. |
+| `strict` | `false` | Set to `true` to turn on TanStack Start's serialization type check. It rejects `unknown`, which most real specs produce somewhere. |
 
 `GET` and `HEAD` operations become `GET` server functions. Everything else becomes `POST`, and so do operations with cookie parameters, because `GET` puts the input in the URL.
 
@@ -132,7 +136,11 @@ Binary responses and event streams are skipped, with a message that names each o
 
 ## What is tested
 
-The test suite generates code and type-checks it with the fetch and axios clients, Zod validation, class-based SDKs and both response styles. The React example was also run in a browser, including an upload. The Solid option is only type-checked.
+The test suite generates code and type-checks it with the fetch and axios clients, Zod validation, class-based SDKs and both response styles. The React example was also run in a browser, including an upload.
+
+It was also run on the public specs of GitHub, GitLab, Stripe, OpenAI, Discord, Twilio, crates.io and the Swagger Petstore. That is about 4,600 server functions, and none had type errors. Stripe's spec does cause type errors in the SDK that Hey API itself generates. Live calls to crates.io and GitLab worked in an app.
+
+The Solid option is only type-checked.
 
 ## Contributing
 

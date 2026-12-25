@@ -40,11 +40,11 @@ interface Options {
    */
   naming: string | ((operationId: string) => string);
   /**
-   * TanStack Start checks at the type level that inputs and outputs can be
-   * serialized. Set to `false` if your spec has types that fail the check,
-   * such as responses without a schema.
+   * Turns on TanStack Start's type-level check that inputs and outputs can be
+   * serialized. It rejects `unknown`, which most real specs produce somewhere,
+   * even though anything that came from JSON can be serialized.
    *
-   * @default true
+   * @default false
    */
   strict: boolean;
 }

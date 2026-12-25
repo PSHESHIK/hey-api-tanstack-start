@@ -6,13 +6,13 @@ exports[`tanstack-start plugin > generates server functions that type-check 1`] 
 import { createServerFn } from '@tanstack/react-start';
 import { fromFormData, serializeCookies, type TypedFormData } from 'hey-api-tanstack-start/runtime';
 
-import { createPet, deletePet, getHealth, getPet, getSession, getTheme, listPets, uploadPhoto, uploadRaw } from './sdk.gen';
+import { createPet, deletePet, getHealth, getPet, getSession, getStats, getTheme, listPets, uploadPhoto, uploadRaw } from './sdk.gen';
 import type { CreatePetData, DeletePetData, GetPetData, GetSessionData, ListPetsData, UploadPhotoData, UploadRawData } from './types.gen';
 
 /**
  * List pets
  */
-export const listPetsFn = createServerFn({ method: 'GET' }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
+export const listPetsFn = createServerFn({ method: 'GET', strict: false }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
     const { data } = await listPets({
         query: input?.query,
         headers: {
@@ -23,7 +23,7 @@ export const listPetsFn = createServerFn({ method: 'GET' }).validator((input?: P
     return data;
 });
 
-export const createPetFn = createServerFn({ method: 'POST' }).validator((input: Pick<CreatePetData, 'body'>) => input).handler(async ({ data: input }) => {
+export const createPetFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<CreatePetData, 'body'>) => input).handler(async ({ data: input }) => {
     const { data } = await createPet({
         body: input.body,
         throwOnError: true
@@ -34,7 +34,7 @@ export const createPetFn = createServerFn({ method: 'POST' }).validator((input: 
 /**
  * @deprecated
  */
-export const deletePetFn = createServerFn({ method: 'POST' }).validator((input: Pick<DeletePetData, 'path'>) => input).handler(async ({ data: input }) => {
+export const deletePetFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<DeletePetData, 'path'>) => input).handler(async ({ data: input }) => {
     const { data } = await deletePet({
         path: input.path,
         throwOnError: true
@@ -42,7 +42,7 @@ export const deletePetFn = createServerFn({ method: 'POST' }).validator((input: 
     return data;
 });
 
-export const getPetFn = createServerFn({ method: 'GET' }).validator((input: Pick<GetPetData, 'headers' | 'path'>) => input).handler(async ({ data: input }) => {
+export const getPetFn = createServerFn({ method: 'GET', strict: false }).validator((input: Pick<GetPetData, 'headers' | 'path'>) => input).handler(async ({ data: input }) => {
     const { data } = await getPet({
         path: input.path,
         headers: {
@@ -53,7 +53,7 @@ export const getPetFn = createServerFn({ method: 'GET' }).validator((input: Pick
     return data;
 });
 
-export const uploadPhotoFn = createServerFn({ method: 'POST' }).validator((form: TypedFormData<Pick<UploadPhotoData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
+export const uploadPhotoFn = createServerFn({ method: 'POST', strict: false }).validator((form: TypedFormData<Pick<UploadPhotoData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
     const { data } = await uploadPhoto({
         body: input.body,
         path: input.path,
@@ -62,14 +62,14 @@ export const uploadPhotoFn = createServerFn({ method: 'POST' }).validator((form:
     return data;
 });
 
-export const getHealthFn = createServerFn({ method: 'GET' }).handler(async () => {
+export const getHealthFn = createServerFn({ method: 'GET', strict: false }).handler(async () => {
     const { data } = await getHealth({
         throwOnError: true
     });
     return data;
 });
 
-export const getSessionFn = createServerFn({ method: 'POST' }).validator((input: Pick<GetSessionData, 'headers'> & {
+export const getSessionFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<GetSessionData, 'headers'> & {
     cookies: {
         session_id: string;
         theme?: string;
@@ -88,7 +88,7 @@ export const getSessionFn = createServerFn({ method: 'POST' }).validator((input:
     return data;
 });
 
-export const getThemeFn = createServerFn({ method: 'POST' }).validator((input?: {
+export const getThemeFn = createServerFn({ method: 'POST', strict: false }).validator((input?: {
     cookies?: {
         theme?: string;
     };
@@ -104,10 +104,17 @@ export const getThemeFn = createServerFn({ method: 'POST' }).validator((input?: 
     return data;
 });
 
-export const uploadRawFn = createServerFn({ method: 'POST' }).validator((form: TypedFormData<Pick<UploadRawData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
+export const uploadRawFn = createServerFn({ method: 'POST', strict: false }).validator((form: TypedFormData<Pick<UploadRawData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
     const { data } = await uploadRaw({
         body: input.body,
         path: input.path,
+        throwOnError: true
+    });
+    return data;
+});
+
+export const getStatsFn = createServerFn({ method: 'GET', strict: false }).handler(async () => {
+    const { data } = await getStats({
         throwOnError: true
     });
     return data;
@@ -121,13 +128,13 @@ exports[`tanstack-start plugin > works with the axios setup 1`] = `
 import { createServerFn } from '@tanstack/react-start';
 import { fromFormData, serializeCookies, type TypedFormData } from 'hey-api-tanstack-start/runtime';
 
-import { createPet, deletePet, getHealth, getPet, getSession, getTheme, listPets, uploadPhoto, uploadRaw } from './sdk.gen';
+import { createPet, deletePet, getHealth, getPet, getSession, getStats, getTheme, listPets, uploadPhoto, uploadRaw } from './sdk.gen';
 import type { CreatePetData, DeletePetData, GetPetData, GetSessionData, ListPetsData, UploadPhotoData, UploadRawData } from './types.gen';
 
 /**
  * List pets
  */
-export const listPetsFn = createServerFn({ method: 'GET' }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
+export const listPetsFn = createServerFn({ method: 'GET', strict: false }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
     const { data } = await listPets({
         query: input?.query,
         headers: {
@@ -138,7 +145,7 @@ export const listPetsFn = createServerFn({ method: 'GET' }).validator((input?: P
     return data;
 });
 
-export const createPetFn = createServerFn({ method: 'POST' }).validator((input: Pick<CreatePetData, 'body'>) => input).handler(async ({ data: input }) => {
+export const createPetFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<CreatePetData, 'body'>) => input).handler(async ({ data: input }) => {
     const { data } = await createPet({
         body: input.body,
         throwOnError: true
@@ -149,7 +156,7 @@ export const createPetFn = createServerFn({ method: 'POST' }).validator((input: 
 /**
  * @deprecated
  */
-export const deletePetFn = createServerFn({ method: 'POST' }).validator((input: Pick<DeletePetData, 'path'>) => input).handler(async ({ data: input }) => {
+export const deletePetFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<DeletePetData, 'path'>) => input).handler(async ({ data: input }) => {
     const { data } = await deletePet({
         path: input.path,
         throwOnError: true
@@ -157,7 +164,7 @@ export const deletePetFn = createServerFn({ method: 'POST' }).validator((input: 
     return data;
 });
 
-export const getPetFn = createServerFn({ method: 'GET' }).validator((input: Pick<GetPetData, 'headers' | 'path'>) => input).handler(async ({ data: input }) => {
+export const getPetFn = createServerFn({ method: 'GET', strict: false }).validator((input: Pick<GetPetData, 'headers' | 'path'>) => input).handler(async ({ data: input }) => {
     const { data } = await getPet({
         path: input.path,
         headers: {
@@ -168,7 +175,7 @@ export const getPetFn = createServerFn({ method: 'GET' }).validator((input: Pick
     return data;
 });
 
-export const uploadPhotoFn = createServerFn({ method: 'POST' }).validator((form: TypedFormData<Pick<UploadPhotoData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
+export const uploadPhotoFn = createServerFn({ method: 'POST', strict: false }).validator((form: TypedFormData<Pick<UploadPhotoData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
     const { data } = await uploadPhoto({
         body: input.body,
         path: input.path,
@@ -177,14 +184,14 @@ export const uploadPhotoFn = createServerFn({ method: 'POST' }).validator((form:
     return data;
 });
 
-export const getHealthFn = createServerFn({ method: 'GET' }).handler(async () => {
+export const getHealthFn = createServerFn({ method: 'GET', strict: false }).handler(async () => {
     const { data } = await getHealth({
         throwOnError: true
     });
     return data;
 });
 
-export const getSessionFn = createServerFn({ method: 'POST' }).validator((input: Pick<GetSessionData, 'headers'> & {
+export const getSessionFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<GetSessionData, 'headers'> & {
     cookies: {
         session_id: string;
         theme?: string;
@@ -203,7 +210,7 @@ export const getSessionFn = createServerFn({ method: 'POST' }).validator((input:
     return data;
 });
 
-export const getThemeFn = createServerFn({ method: 'POST' }).validator((input?: {
+export const getThemeFn = createServerFn({ method: 'POST', strict: false }).validator((input?: {
     cookies?: {
         theme?: string;
     };
@@ -219,10 +226,17 @@ export const getThemeFn = createServerFn({ method: 'POST' }).validator((input?: 
     return data;
 });
 
-export const uploadRawFn = createServerFn({ method: 'POST' }).validator((form: TypedFormData<Pick<UploadRawData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
+export const uploadRawFn = createServerFn({ method: 'POST', strict: false }).validator((form: TypedFormData<Pick<UploadRawData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
     const { data } = await uploadRaw({
         body: input.body,
         path: input.path,
+        throwOnError: true
+    });
+    return data;
+});
+
+export const getStatsFn = createServerFn({ method: 'GET', strict: false }).handler(async () => {
+    const { data } = await getStats({
         throwOnError: true
     });
     return data;
@@ -242,7 +256,7 @@ import type { CreatePetData, DeletePetData, GetPetData, GetSessionData, ListPets
 /**
  * List pets
  */
-export const listPetsFn = createServerFn({ method: 'GET' }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
+export const listPetsFn = createServerFn({ method: 'GET', strict: false }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
     const { data } = await Sdk.__registry.get().listPets({
         query: input?.query,
         headers: {
@@ -253,7 +267,7 @@ export const listPetsFn = createServerFn({ method: 'GET' }).validator((input?: P
     return data;
 });
 
-export const createPetFn = createServerFn({ method: 'POST' }).validator((input: Pick<CreatePetData, 'body'>) => input).handler(async ({ data: input }) => {
+export const createPetFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<CreatePetData, 'body'>) => input).handler(async ({ data: input }) => {
     const { data } = await Sdk.__registry.get().createPet({
         body: input.body,
         throwOnError: true
@@ -264,7 +278,7 @@ export const createPetFn = createServerFn({ method: 'POST' }).validator((input: 
 /**
  * @deprecated
  */
-export const deletePetFn = createServerFn({ method: 'POST' }).validator((input: Pick<DeletePetData, 'path'>) => input).handler(async ({ data: input }) => {
+export const deletePetFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<DeletePetData, 'path'>) => input).handler(async ({ data: input }) => {
     const { data } = await Sdk.__registry.get().deletePet({
         path: input.path,
         throwOnError: true
@@ -272,7 +286,7 @@ export const deletePetFn = createServerFn({ method: 'POST' }).validator((input: 
     return data;
 });
 
-export const getPetFn = createServerFn({ method: 'GET' }).validator((input: Pick<GetPetData, 'headers' | 'path'>) => input).handler(async ({ data: input }) => {
+export const getPetFn = createServerFn({ method: 'GET', strict: false }).validator((input: Pick<GetPetData, 'headers' | 'path'>) => input).handler(async ({ data: input }) => {
     const { data } = await Sdk.__registry.get().getPet({
         path: input.path,
         headers: {
@@ -283,7 +297,7 @@ export const getPetFn = createServerFn({ method: 'GET' }).validator((input: Pick
     return data;
 });
 
-export const uploadPhotoFn = createServerFn({ method: 'POST' }).validator((form: TypedFormData<Pick<UploadPhotoData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
+export const uploadPhotoFn = createServerFn({ method: 'POST', strict: false }).validator((form: TypedFormData<Pick<UploadPhotoData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
     const { data } = await Sdk.__registry.get().uploadPhoto({
         body: input.body,
         path: input.path,
@@ -292,14 +306,14 @@ export const uploadPhotoFn = createServerFn({ method: 'POST' }).validator((form:
     return data;
 });
 
-export const getHealthFn = createServerFn({ method: 'GET' }).handler(async () => {
+export const getHealthFn = createServerFn({ method: 'GET', strict: false }).handler(async () => {
     const { data } = await Sdk.__registry.get().getHealth({
         throwOnError: true
     });
     return data;
 });
 
-export const getSessionFn = createServerFn({ method: 'POST' }).validator((input: Pick<GetSessionData, 'headers'> & {
+export const getSessionFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<GetSessionData, 'headers'> & {
     cookies: {
         session_id: string;
         theme?: string;
@@ -318,7 +332,7 @@ export const getSessionFn = createServerFn({ method: 'POST' }).validator((input:
     return data;
 });
 
-export const getThemeFn = createServerFn({ method: 'POST' }).validator((input?: {
+export const getThemeFn = createServerFn({ method: 'POST', strict: false }).validator((input?: {
     cookies?: {
         theme?: string;
     };
@@ -334,10 +348,17 @@ export const getThemeFn = createServerFn({ method: 'POST' }).validator((input?: 
     return data;
 });
 
-export const uploadRawFn = createServerFn({ method: 'POST' }).validator((form: TypedFormData<Pick<UploadRawData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
+export const uploadRawFn = createServerFn({ method: 'POST', strict: false }).validator((form: TypedFormData<Pick<UploadRawData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
     const { data } = await Sdk.__registry.get().uploadRaw({
         body: input.body,
         path: input.path,
+        throwOnError: true
+    });
+    return data;
+});
+
+export const getStatsFn = createServerFn({ method: 'GET', strict: false }).handler(async () => {
+    const { data } = await Sdk.__registry.get().getStats({
         throwOnError: true
     });
     return data;
@@ -351,13 +372,13 @@ exports[`tanstack-start plugin > works with the data setup 1`] = `
 import { createServerFn } from '@tanstack/react-start';
 import { fromFormData, serializeCookies, type TypedFormData } from 'hey-api-tanstack-start/runtime';
 
-import { createPet, deletePet, getHealth, getPet, getSession, getTheme, listPets, uploadPhoto, uploadRaw } from './sdk.gen';
+import { createPet, deletePet, getHealth, getPet, getSession, getStats, getTheme, listPets, uploadPhoto, uploadRaw } from './sdk.gen';
 import type { CreatePetData, DeletePetData, GetPetData, GetSessionData, ListPetsData, UploadPhotoData, UploadRawData } from './types.gen';
 
 /**
  * List pets
  */
-export const listPetsFn = createServerFn({ method: 'GET' }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => await listPets({
+export const listPetsFn = createServerFn({ method: 'GET', strict: false }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => await listPets({
     query: input?.query,
     headers: {
         'X-Trace-Id': input?.headers?.['X-Trace-Id']
@@ -365,7 +386,7 @@ export const listPetsFn = createServerFn({ method: 'GET' }).validator((input?: P
     throwOnError: true
 }));
 
-export const createPetFn = createServerFn({ method: 'POST' }).validator((input: Pick<CreatePetData, 'body'>) => input).handler(async ({ data: input }) => await createPet({
+export const createPetFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<CreatePetData, 'body'>) => input).handler(async ({ data: input }) => await createPet({
     body: input.body,
     throwOnError: true
 }));
@@ -373,12 +394,12 @@ export const createPetFn = createServerFn({ method: 'POST' }).validator((input: 
 /**
  * @deprecated
  */
-export const deletePetFn = createServerFn({ method: 'POST' }).validator((input: Pick<DeletePetData, 'path'>) => input).handler(async ({ data: input }) => await deletePet({
+export const deletePetFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<DeletePetData, 'path'>) => input).handler(async ({ data: input }) => await deletePet({
     path: input.path,
     throwOnError: true
 }));
 
-export const getPetFn = createServerFn({ method: 'GET' }).validator((input: Pick<GetPetData, 'headers' | 'path'>) => input).handler(async ({ data: input }) => await getPet({
+export const getPetFn = createServerFn({ method: 'GET', strict: false }).validator((input: Pick<GetPetData, 'headers' | 'path'>) => input).handler(async ({ data: input }) => await getPet({
     path: input.path,
     headers: {
         'X-Tenant': input.headers['X-Tenant']
@@ -386,17 +407,17 @@ export const getPetFn = createServerFn({ method: 'GET' }).validator((input: Pick
     throwOnError: true
 }));
 
-export const uploadPhotoFn = createServerFn({ method: 'POST' }).validator((form: TypedFormData<Pick<UploadPhotoData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => await uploadPhoto({
+export const uploadPhotoFn = createServerFn({ method: 'POST', strict: false }).validator((form: TypedFormData<Pick<UploadPhotoData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => await uploadPhoto({
     body: input.body,
     path: input.path,
     throwOnError: true
 }));
 
-export const getHealthFn = createServerFn({ method: 'GET' }).handler(async () => await getHealth({
+export const getHealthFn = createServerFn({ method: 'GET', strict: false }).handler(async () => await getHealth({
     throwOnError: true
 }));
 
-export const getSessionFn = createServerFn({ method: 'POST' }).validator((input: Pick<GetSessionData, 'headers'> & {
+export const getSessionFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<GetSessionData, 'headers'> & {
     cookies: {
         session_id: string;
         theme?: string;
@@ -412,7 +433,7 @@ export const getSessionFn = createServerFn({ method: 'POST' }).validator((input:
     throwOnError: true
 }));
 
-export const getThemeFn = createServerFn({ method: 'POST' }).validator((input?: {
+export const getThemeFn = createServerFn({ method: 'POST', strict: false }).validator((input?: {
     cookies?: {
         theme?: string;
     };
@@ -425,9 +446,13 @@ export const getThemeFn = createServerFn({ method: 'POST' }).validator((input?: 
     throwOnError: true
 }));
 
-export const uploadRawFn = createServerFn({ method: 'POST' }).validator((form: TypedFormData<Pick<UploadRawData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => await uploadRaw({
+export const uploadRawFn = createServerFn({ method: 'POST', strict: false }).validator((form: TypedFormData<Pick<UploadRawData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => await uploadRaw({
     body: input.body,
     path: input.path,
+    throwOnError: true
+}));
+
+export const getStatsFn = createServerFn({ method: 'GET', strict: false }).handler(async () => await getStats({
     throwOnError: true
 }));
 "
@@ -439,13 +464,13 @@ exports[`tanstack-start plugin > works with the zod setup 1`] = `
 import { createServerFn } from '@tanstack/react-start';
 import { fromFormData, serializeCookies, type TypedFormData } from 'hey-api-tanstack-start/runtime';
 
-import { createPet, deletePet, getHealth, getPet, getSession, getTheme, listPets, uploadPhoto, uploadRaw } from './sdk.gen';
+import { createPet, deletePet, getHealth, getPet, getSession, getStats, getTheme, listPets, uploadPhoto, uploadRaw } from './sdk.gen';
 import type { CreatePetData, DeletePetData, GetPetData, GetSessionData, ListPetsData, UploadPhotoData, UploadRawData } from './types.gen';
 
 /**
  * List pets
  */
-export const listPetsFn = createServerFn({ method: 'GET' }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
+export const listPetsFn = createServerFn({ method: 'GET', strict: false }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
     const { data } = await listPets({
         query: input?.query,
         headers: {
@@ -456,7 +481,7 @@ export const listPetsFn = createServerFn({ method: 'GET' }).validator((input?: P
     return data;
 });
 
-export const createPetFn = createServerFn({ method: 'POST' }).validator((input: Pick<CreatePetData, 'body'>) => input).handler(async ({ data: input }) => {
+export const createPetFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<CreatePetData, 'body'>) => input).handler(async ({ data: input }) => {
     const { data } = await createPet({
         body: input.body,
         throwOnError: true
@@ -467,7 +492,7 @@ export const createPetFn = createServerFn({ method: 'POST' }).validator((input: 
 /**
  * @deprecated
  */
-export const deletePetFn = createServerFn({ method: 'POST' }).validator((input: Pick<DeletePetData, 'path'>) => input).handler(async ({ data: input }) => {
+export const deletePetFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<DeletePetData, 'path'>) => input).handler(async ({ data: input }) => {
     const { data } = await deletePet({
         path: input.path,
         throwOnError: true
@@ -475,7 +500,7 @@ export const deletePetFn = createServerFn({ method: 'POST' }).validator((input: 
     return data;
 });
 
-export const getPetFn = createServerFn({ method: 'GET' }).validator((input: Pick<GetPetData, 'headers' | 'path'>) => input).handler(async ({ data: input }) => {
+export const getPetFn = createServerFn({ method: 'GET', strict: false }).validator((input: Pick<GetPetData, 'headers' | 'path'>) => input).handler(async ({ data: input }) => {
     const { data } = await getPet({
         path: input.path,
         headers: {
@@ -486,7 +511,7 @@ export const getPetFn = createServerFn({ method: 'GET' }).validator((input: Pick
     return data;
 });
 
-export const uploadPhotoFn = createServerFn({ method: 'POST' }).validator((form: TypedFormData<Pick<UploadPhotoData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
+export const uploadPhotoFn = createServerFn({ method: 'POST', strict: false }).validator((form: TypedFormData<Pick<UploadPhotoData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
     const { data } = await uploadPhoto({
         body: input.body,
         path: input.path,
@@ -495,14 +520,14 @@ export const uploadPhotoFn = createServerFn({ method: 'POST' }).validator((form:
     return data;
 });
 
-export const getHealthFn = createServerFn({ method: 'GET' }).handler(async () => {
+export const getHealthFn = createServerFn({ method: 'GET', strict: false }).handler(async () => {
     const { data } = await getHealth({
         throwOnError: true
     });
     return data;
 });
 
-export const getSessionFn = createServerFn({ method: 'POST' }).validator((input: Pick<GetSessionData, 'headers'> & {
+export const getSessionFn = createServerFn({ method: 'POST', strict: false }).validator((input: Pick<GetSessionData, 'headers'> & {
     cookies: {
         session_id: string;
         theme?: string;
@@ -521,7 +546,7 @@ export const getSessionFn = createServerFn({ method: 'POST' }).validator((input:
     return data;
 });
 
-export const getThemeFn = createServerFn({ method: 'POST' }).validator((input?: {
+export const getThemeFn = createServerFn({ method: 'POST', strict: false }).validator((input?: {
     cookies?: {
         theme?: string;
     };
@@ -537,10 +562,17 @@ export const getThemeFn = createServerFn({ method: 'POST' }).validator((input?: 
     return data;
 });
 
-export const uploadRawFn = createServerFn({ method: 'POST' }).validator((form: TypedFormData<Pick<UploadRawData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
+export const uploadRawFn = createServerFn({ method: 'POST', strict: false }).validator((form: TypedFormData<Pick<UploadRawData, 'body' | 'path'>>) => fromFormData(form)).handler(async ({ data: input }) => {
     const { data } = await uploadRaw({
         body: input.body,
         path: input.path,
+        throwOnError: true
+    });
+    return data;
+});
+
+export const getStatsFn = createServerFn({ method: 'GET', strict: false }).handler(async () => {
+    const { data } = await getStats({
         throwOnError: true
     });
     return data;

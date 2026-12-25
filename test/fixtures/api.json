@@ -135,8 +135,8 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "gone"
+          "default": {
+            "description": "anything"
           }
         }
       }
@@ -349,6 +349,42 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Pet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "operationId": "getStats",
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/badge": {
+      "get": {
+        "operationId": "getBadge",
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "contentEncoding": "binary"
                 }
               }
             }

@@ -11,7 +11,7 @@ export const defaultConfig: TanStackStartPlugin['Config'] = {
     includeInEntry: false,
     middleware: [],
     naming: '{{name}}Fn',
-    strict: true,
+    strict: false,
   },
   dependencies: ['@hey-api/sdk', '@hey-api/typescript'],
   handler,

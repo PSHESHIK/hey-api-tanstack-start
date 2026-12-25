@@ -96,10 +96,11 @@ await createPetFn({ data: { baseUrl: 'https://evil.example', body: { name: 'Rex'
   it('skips operations that cannot be serialized and says why', async () => {
     warn.mockClear();
     const code = await generate('skipped');
-    expect(code).not.toMatch(/getPhoto|watchEvents/);
+    expect(code).not.toMatch(/getBadge|getPhoto|watchEvents/);
     expect(warn.mock.calls.map(([message]) => message)).toEqual([
       '[tanstack-start] skipped getPhoto: binary responses are not supported yet',
       '[tanstack-start] skipped watchEvents: event streams are not supported yet',
+      '[tanstack-start] skipped getBadge: binary responses are not supported yet',
     ]);
   });
 
@@ -110,21 +111,21 @@ await createPetFn({ data: { baseUrl: 'https://evil.example', body: { name: 'Rex'
 
   it('applies filter, naming, strict and framework', async () => {
     const code = await generate('options', {
-      filter: (operation) => operation.method === 'get',
+      filter: ({ id }) => id === 'listPets' || id === 'getPet',
       framework: 'solid',
       naming: 'server_{{name}}',
-      strict: false,
+      strict: true,
     });
     expect(code).toContain("from '@tanstack/solid-start'");
     expect(code).toContain('serverListPets');
-    expect(code).toContain("{ method: 'GET', strict: false }");
+    expect(code).toContain("createServerFn({ method: 'GET' })");
     expect(code).not.toMatch(/createPet|deletePet/);
     expect(typecheck('options', "import './tanstack-start.gen';")).toBe('');
   });
 
   it('keeps cookies out of URLs', async () => {
     const code = await generate('cookies', { filter: ({ id }) => id === 'getSession' });
-    expect(code).toContain("createServerFn({ method: 'POST' })");
+    expect(code).toContain("createServerFn({ method: 'POST', strict: false })");
   });
 
   it('attaches middleware in order', async () => {

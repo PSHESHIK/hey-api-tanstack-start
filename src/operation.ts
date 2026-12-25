@@ -4,6 +4,9 @@ type ParameterGroup = keyof IR.ParametersObject;
 
 const isBinary = (schema: IR.SchemaObject) => schema.format === 'binary';
 
+/** Media types that the Hey API clients return as a `Blob`. */
+const binaryMediaType = /^(audio|image|video)\/|^application\/(gzip|octet-stream|pdf|zip)\b/;
+
 /** Uploads travel as `FormData`, because files can't be serialized any other way. */
 export function isUpload({ body }: IR.OperationObject): boolean {
   if (!body) return false;
@@ -15,7 +18,9 @@ export function unsupportedReason(operation: IR.OperationObject): string | undef
   for (const [status, response] of Object.entries(operation.responses ?? {})) {
     if (!response || !(status.startsWith('2') || status === 'default')) continue;
     if (response.mediaType === 'text/event-stream') return 'event streams are not supported yet';
-    if (isBinary(response.schema)) return 'binary responses are not supported yet';
+    if (isBinary(response.schema) || binaryMediaType.test(response.mediaType ?? '')) {
+      return 'binary responses are not supported yet';
+    }
   }
   return undefined;
 }
