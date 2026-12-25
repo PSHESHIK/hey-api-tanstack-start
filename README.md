@@ -25,8 +25,10 @@ In a TanStack Start project:
 
 ```sh
 npm install github:PSHESHIK/hey-api-tanstack-start
-npm install -D @hey-api/openapi-ts@0.99.0
+npm install -D @hey-api/openapi-ts@0.99.0 typescript@6
 ```
+
+Hey API 0.99 needs TypeScript 5.5 to 6. It crashes on TypeScript 7.
 
 The plugin is published on GitHub only. It is a normal dependency, not a dev one, because generated code that sends cookies or files imports a few small helpers from it. To stay on one version, install a packed `.tgz` file from the [releases](https://github.com/PSHESHIK/hey-api-tanstack-start/releases) instead, when there is one.
 
