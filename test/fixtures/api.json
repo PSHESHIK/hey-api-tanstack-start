@@ -44,7 +44,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Matches names like `*/rex` too."
       },
       "post": {
         "operationId": "createPet",

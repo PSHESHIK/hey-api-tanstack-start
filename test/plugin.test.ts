@@ -45,22 +45,29 @@ function typecheck(name: string, source: string) {
     );
     return '';
   } catch (error) {
-    return (error as { stdout: string }).stdout;
+    const { stdout } = error as { stdout: string };
+    // Without type errors to report, the type checker itself failed to run.
+    if (!stdout.includes('error TS')) throw error;
+    return stdout;
   }
 }
 
 const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-beforeAll(() => {
+let defaultCode: string;
+let defaultWarnings: Array<unknown>;
+
+beforeAll(async () => {
   rmSync(tmp, { force: true, recursive: true });
   mkdirSync(tmp, { recursive: true });
+  defaultCode = await generate('default');
+  defaultWarnings = warn.mock.calls.map(([message]) => message);
 });
 afterAll(() => rmSync(tmp, { force: true, recursive: true }));
 
 describe('tanstack-start plugin', () => {
-  it('generates server functions that type-check', async () => {
-    const code = await generate('default');
-    expect(code).toMatchSnapshot();
+  it('generates server functions that type-check', () => {
+    expect(defaultCode).toMatchSnapshot();
     const errors = typecheck(
       'default',
       `import { toFormData } from 'hey-api-tanstack-start/runtime';
@@ -93,20 +100,17 @@ await createPetFn({ data: { baseUrl: 'https://evil.example', body: { name: 'Rex'
     expect(errors).toBe('');
   });
 
-  it('skips operations that cannot be serialized and says why', async () => {
-    warn.mockClear();
-    const code = await generate('skipped');
-    expect(code).not.toMatch(/getBadge|getPhoto|watchEvents/);
-    expect(warn.mock.calls.map(([message]) => message)).toEqual([
+  it('skips operations that cannot be serialized and says why', () => {
+    expect(defaultCode).not.toMatch(/getBadge|getPhoto|watchEvents/);
+    expect(defaultWarnings).toEqual([
       '[tanstack-start] skipped getPhoto: binary responses are not supported yet',
       '[tanstack-start] skipped watchEvents: event streams are not supported yet',
       '[tanstack-start] skipped getBadge: binary responses are not supported yet',
     ]);
   });
 
-  it('never spreads browser input into the SDK call', async () => {
-    const code = await generate('spread');
-    expect(code).not.toContain('...');
+  it('never spreads browser input into the SDK call', () => {
+    expect(defaultCode).not.toContain('...');
   });
 
   it('applies filter, naming, strict and framework', async () => {

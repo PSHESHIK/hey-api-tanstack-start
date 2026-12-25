@@ -1,7 +1,7 @@
 import type { PluginInstance } from '@hey-api/openapi-ts';
 
 export function tanStackStartImports(plugin: PluginInstance) {
-  const { framework, middleware } = plugin.config as unknown as {
+  const { framework, middleware } = plugin.config as {
     framework: string;
     middleware: ReadonlyArray<{ from: string; name: string }>;
   };

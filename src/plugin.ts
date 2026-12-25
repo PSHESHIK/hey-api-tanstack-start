@@ -16,9 +16,78 @@ function cookiesType({ parameters, required }: InputField) {
   return $.type.object().prop('cookies', (p) => p.required(required).type(cookies));
 }
 
+type PluginInstance = Parameters<TanStackStartPlugin['Handler']>[0]['plugin'];
+
+interface RequestInput {
+  cookies: InputField | undefined;
+  fields: ReadonlyArray<InputField>;
+  /** Whether the caller always has to pass an input. */
+  required: boolean;
+}
+
+/**
+ * Builds the options passed to the SDK. Forwards only declared fields, because
+ * the input comes from the browser, and the SDK also accepts options like
+ * `baseUrl` that the browser must not control.
+ */
+function requestOptions(plugin: PluginInstance, input: RequestInput) {
+  const request = $.object().pretty();
+  const pick = ({ key, parameters, required }: InputField) => {
+    const picked = $.object().pretty();
+    for (const { name } of parameters) {
+      picked.prop(
+        name,
+        $('input')
+          .attr(key)
+          .optional(!input.required)
+          .attr(name)
+          .optional(!input.required || !required),
+      );
+    }
+    return picked;
+  };
+  for (const { key } of input.fields) {
+    if (key === 'cookies' || key === 'headers') continue;
+    request.prop(key, $('input').attr(key).optional(!input.required));
+  }
+  const headers = input.fields.find((field) => field.key === 'headers');
+  if (input.cookies || headers) {
+    const picked = headers ? pick(headers) : $.object().pretty();
+    if (input.cookies) {
+      picked.prop('Cookie', $(plugin.imports.serializeCookies).call(pick(input.cookies)));
+    }
+    request.prop('headers', picked);
+  }
+  return request.prop('throwOnError', $.literal(true));
+}
+
+function inputType(
+  plugin: PluginInstance,
+  operation: IR.OperationObject,
+  { cookies, fields }: RequestInput,
+) {
+  const sdkFields = fields.filter((field) => field.key !== 'cookies');
+  const types = [];
+  if (sdkFields.length) {
+    const dataType = plugin.referenceSymbol({
+      category: 'type',
+      resource: 'operation',
+      resourceId: operation.id,
+      role: 'data',
+    });
+    types.push(
+      $.type('Pick')
+        .generic($.type(dataType))
+        .generic($.type.or(...sdkFields.map((field) => $.type.literal(field.key)))),
+    );
+  }
+  if (cookies) types.push(cookiesType(cookies));
+  return types.length > 1 ? $.type.and(...types) : types[0]!;
+}
+
 export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
   const { filter, naming, strict } = plugin.config;
-  const { createServerFn, fromFormData, serializeCookies, TypedFormData } = plugin.imports;
+  const { createServerFn, fromFormData, TypedFormData } = plugin.imports;
   const middlewareSymbols = Object.values(plugin.imports.middleware);
   const responseStyle = plugin.getPluginOrThrow('@hey-api/sdk').config.responseStyle;
 
@@ -34,38 +103,13 @@ export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
       }
 
       const fields = inputFields(operation);
-      const upload = isUpload(operation);
-      const inputRequired = upload || fields.some((field) => field.required);
-
-      // Forward only declared fields. The input comes from the browser, and the
-      // SDK also accepts options like `baseUrl` that the browser must not control.
-      const request = $.object().pretty();
-      const pick = ({ key, parameters, required }: InputField) => {
-        const picked = $.object().pretty();
-        for (const { name } of parameters) {
-          picked.prop(
-            name,
-            $('input')
-              .attr(key)
-              .optional(!inputRequired)
-              .attr(name)
-              .optional(!inputRequired || !required),
-          );
-        }
-        return picked;
-      };
       const cookies = fields.find((field) => field.key === 'cookies');
-      const headers = fields.find((field) => field.key === 'headers');
-      for (const { key } of fields) {
-        if (key === 'cookies' || key === 'headers') continue;
-        request.prop(key, $('input').attr(key).optional(!inputRequired));
-      }
-      if (cookies || headers) {
-        const picked = headers ? pick(headers) : $.object().pretty();
-        if (cookies) picked.prop('Cookie', $(serializeCookies).call(pick(cookies)));
-        request.prop('headers', picked);
-      }
-      request.prop('throwOnError', $.literal(true));
+      const upload = isUpload(operation);
+      const input: RequestInput = {
+        cookies,
+        fields,
+        required: upload || fields.some((field) => field.required),
+      };
 
       const callSdk = $.lazy((ctx) =>
         ctx
@@ -76,7 +120,7 @@ export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
               resourceId: operation.id,
             }),
           )
-          .call(request)
+          .call(requestOptions(plugin, input))
           .await(),
       );
 
@@ -86,7 +130,7 @@ export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
       const serverFnOptions = $.object().prop('method', $.literal(isGet ? 'GET' : 'POST'));
       if (!strict) serverFnOptions.prop('strict', $.literal(false));
 
-      let builder: any = $(createServerFn).call(serverFnOptions);
+      let builder = $(createServerFn).call(serverFnOptions);
       if (middlewareSymbols.length) {
         builder = builder
           .attr('middleware')
@@ -95,31 +139,14 @@ export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
 
       const handlerFn = $.func().async();
       if (fields.length) {
-        const dataType = plugin.referenceSymbol({
-          category: 'type',
-          resource: 'operation',
-          resourceId: operation.id,
-          role: 'data',
-        });
-        const sdkFields = fields.filter((field) => field.key !== 'cookies');
-        const types = [
-          ...(sdkFields.length
-            ? [
-                $.type('Pick')
-                  .generic($.type(dataType))
-                  .generic($.type.or(...sdkFields.map((field) => $.type.literal(field.key)))),
-              ]
-            : []),
-          ...(cookies ? [cookiesType(cookies)] : []),
-        ];
-        const inputType = types.length > 1 ? $.type.and(...types) : types[0]!;
+        const type = inputType(plugin, operation, input);
         builder = builder.attr('validator').call(
           upload
             ? $.func()
-                .param('form', (p) => p.type($.type(TypedFormData).generic(inputType)))
+                .param('form', (p) => p.type($.type(TypedFormData).generic(type)))
                 .do($(fromFormData).call('form').return())
             : $.func()
-                .param('input', (p) => p.optional(!inputRequired).type(inputType))
+                .param('input', (p) => p.optional(!input.required).type(type))
                 .do($('input').return()),
         );
         handlerFn.param((p) => p.object({ data: 'input' }));
@@ -132,16 +159,9 @@ export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
 
       const symbol = plugin.symbol(
         applyNaming(operation.id, { casing: 'camelCase', name: naming }),
-        {
-          meta: {
-            category: 'server-function',
-            resource: 'operation',
-            resourceId: operation.id,
-          },
-        },
       );
       const statement = $.const(symbol).export().assign(builder.attr('handler').call(handlerFn));
-      const docs = [operation.summary, operation.description].filter(Boolean) as Array<string>;
+      const docs = [operation.summary, operation.description].filter(Boolean);
       if (operation.deprecated) docs.push('@deprecated');
       if (docs.length) {
         statement.doc(docs.join('\n\n').replaceAll('*/', '*\\/').split('\n'));

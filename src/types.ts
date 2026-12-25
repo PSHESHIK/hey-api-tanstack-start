@@ -7,7 +7,6 @@ export type Framework = 'react' | 'solid';
 export interface MiddlewareImport {
   /** Module to import from, written exactly as it should appear in the generated file. */
   from: string;
-  /** Named export holding the middleware. */
   name: string;
 }
 

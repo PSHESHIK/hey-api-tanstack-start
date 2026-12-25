@@ -17,7 +17,7 @@ export const getPetFn = createServerFn({ method: 'GET' })
   });
 ```
 
-This plugin writes that for every operation in your spec, and keeps it in sync when the spec changes.
+This plugin writes that for every operation in your spec. Run the generator again when the spec changes.
 
 ## Install
 
@@ -30,7 +30,7 @@ npm install -D @hey-api/openapi-ts@0.99.0 typescript@6
 
 Hey API 0.99 needs TypeScript 5.5 to 6. It crashes on TypeScript 7.
 
-The plugin is published on GitHub only. It is a normal dependency, not a dev one, because generated code that sends cookies or files imports a few small helpers from it. To stay on one version, install a packed `.tgz` file from the [releases](https://github.com/PSHESHIK/hey-api-tanstack-start/releases) instead, when there is one.
+The plugin is published on GitHub only. It is a normal dependency, not a dev one, because generated code that sends cookies or files imports a few small helpers from it. To stay on one version, install a packed `.tgz` file from the [releases](https://github.com/PSHESHIK/hey-api-tanstack-start/releases) instead.
 
 ## Use
 
@@ -96,13 +96,11 @@ await getSessionFn({ data: { cookies: { session_id: id } } });
 
 When the API answers with an error, the function throws the API's error body as it is. It is usually a plain object, not an `Error`.
 
-## Security: read this first
+## Security
 
-**Every server function is a public endpoint of your app.** If your server adds an API token, anyone who can reach your app can call every generated function with that token, including the ones that delete things. So:
+Every server function is a public endpoint of your app. If your server adds an API token, anyone who can reach your app can call every generated function with that token, including the ones that delete things.
 
-1. **Generate only what the browser needs** with `filter`.
-2. **Check who is calling** with `middleware`.
-3. **Validate input at runtime.** TypeScript types are not checked in production. Turn on Hey API's own validation, which then runs on your server:
+Use `filter` to generate only what the browser needs, and `middleware` to check who is calling. TypeScript types are not checked in production, so also turn on Hey API's own validation, which then runs on your server:
 
 ```ts
 plugins: [
@@ -136,11 +134,9 @@ Binary responses and event streams are skipped, with a message that names each o
 
 ## What is tested
 
-The test suite generates code and type-checks it with the fetch and axios clients, Zod validation, class-based SDKs and both response styles. The React example was also run in a browser, including an upload.
+CI type-checks the generated code with the fetch and axios clients, Zod, class-based SDKs and both response styles, and builds the React example. The Solid option is only type-checked.
 
-It was also run on the public specs of GitHub, GitLab, Stripe, OpenAI, Discord, Twilio, crates.io and the Swagger Petstore. That is about 4,600 server functions, and none had type errors. Stripe's spec does cause type errors in the SDK that Hey API itself generates. Live calls to crates.io and GitLab worked in an app.
-
-The Solid option is only type-checked.
+Checked once by hand for v0.2.1: the public specs of eight APIs, including GitHub, GitLab and Stripe, and live calls to crates.io and GitLab.
 
 ## Contributing
 

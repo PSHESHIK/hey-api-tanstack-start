@@ -11,6 +11,8 @@ import type { CreatePetData, DeletePetData, GetPetData, GetSessionData, ListPets
 
 /**
  * List pets
+ *
+ * Matches names like \`*\\/rex\` too.
  */
 export const listPetsFn = createServerFn({ method: 'GET', strict: false }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
     const { data } = await listPets({
@@ -133,6 +135,8 @@ import type { CreatePetData, DeletePetData, GetPetData, GetSessionData, ListPets
 
 /**
  * List pets
+ *
+ * Matches names like \`*\\/rex\` too.
  */
 export const listPetsFn = createServerFn({ method: 'GET', strict: false }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
     const { data } = await listPets({
@@ -255,6 +259,8 @@ import type { CreatePetData, DeletePetData, GetPetData, GetSessionData, ListPets
 
 /**
  * List pets
+ *
+ * Matches names like \`*\\/rex\` too.
  */
 export const listPetsFn = createServerFn({ method: 'GET', strict: false }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
     const { data } = await Sdk.__registry.get().listPets({
@@ -377,6 +383,8 @@ import type { CreatePetData, DeletePetData, GetPetData, GetSessionData, ListPets
 
 /**
  * List pets
+ *
+ * Matches names like \`*\\/rex\` too.
  */
 export const listPetsFn = createServerFn({ method: 'GET', strict: false }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => await listPets({
     query: input?.query,
@@ -469,6 +477,8 @@ import type { CreatePetData, DeletePetData, GetPetData, GetSessionData, ListPets
 
 /**
  * List pets
+ *
+ * Matches names like \`*\\/rex\` too.
  */
 export const listPetsFn = createServerFn({ method: 'GET', strict: false }).validator((input?: Pick<ListPetsData, 'headers' | 'query'>) => input).handler(async ({ data: input }) => {
     const { data } = await listPets({

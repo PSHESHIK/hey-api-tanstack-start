@@ -19,5 +19,4 @@ export const defaultConfig: TanStackStartPlugin['Config'] = {
   name: 'tanstack-start',
 };
 
-/** Type helper for the `tanstack-start` plugin, returns a plugin config object. */
 export const defineConfig = definePluginConfig(defaultConfig);
