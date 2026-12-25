@@ -39,6 +39,13 @@ interface Options {
    */
   naming: string | ((operationId: string) => string);
   /**
+   * Also generate TanStack Query helpers that call the server functions:
+   * `listPetsOptions()` for reads and `createPetMutation()` for writes.
+   *
+   * @default false
+   */
+  query: boolean;
+  /**
    * Turns on TanStack Start's type-level check that inputs and outputs can be
    * serialized. It rejects `unknown`, which most real specs produce somewhere,
    * even though anything that came from JSON can be serialized.
@@ -60,3 +67,5 @@ export type UserConfig = PluginName &
 export type Config = PluginName & Plugin.Hooks & Plugin.Exports & Options;
 
 export type TanStackStartPlugin = DefinePlugin<UserConfig, Config, never, TanStackStartImports>;
+
+export type PluginInstance = Parameters<TanStackStartPlugin['Handler']>[0]['plugin'];

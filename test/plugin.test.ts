@@ -132,6 +132,59 @@ await createPetFn({ data: { baseUrl: 'https://evil.example', body: { name: 'Rex'
     expect(code).toContain("createServerFn({ method: 'POST', strict: false })");
   });
 
+  it('generates TanStack Query helpers that type-check', async () => {
+    const code = await generate('query', { query: true });
+    expect(code).toMatchSnapshot();
+    const errors = typecheck(
+      'query',
+      `import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
+import { createPetMutation, getHealthOptions, getPetOptions, listPetsOptions, uploadPhotoMutation } from './tanstack-start.gen';
+const client = new QueryClient();
+const headers = { 'X-Tenant': 'a' };
+export const name: string = (await client.ensureQueryData(getPetOptions({ headers, path: { petId: 1 } }))).name;
+export const cached: string | undefined = client.getQueryData(listPetsOptions().queryKey)?.[0]?.name;
+export function usePets() {
+  const ok: boolean | undefined = useQuery(getHealthOptions()).data?.ok;
+  const first: string | undefined = useQuery({ ...listPetsOptions({ query: { limit: 1 } }), staleTime: 1 }).data?.[0]?.name;
+  const create = useMutation({ ...createPetMutation(), onSuccess: (pet) => pet.name.trim() });
+  create.mutate({ body: { name: 'Rex' } });
+  // @ts-expect-error name is a string
+  create.mutate({ body: { name: 1 } });
+  useMutation(uploadPhotoMutation()).mutate({ body: { file: new File(['x'], 'x.png') }, path: { petId: 1 } });
+  return { first, ok };
+}
+// @ts-expect-error input is required
+getPetOptions();
+// @ts-expect-error petId is a number
+getPetOptions({ headers, path: { petId: 'x' } });
+`,
+    );
+    expect(errors).toBe('');
+  });
+
+  it('generates TanStack Query helpers for Solid', async () => {
+    const code = await generate('query-solid', { framework: 'solid', query: true });
+    expect(code).toContain("from '@tanstack/solid-query'");
+    const errors = typecheck(
+      'query-solid',
+      `import { useMutation, useQuery } from '@tanstack/solid-query';
+import { createPetMutation, listPetsOptions } from './tanstack-start.gen';
+export const name = (): string | undefined => useQuery(() => listPetsOptions()).data?.[0]?.name;
+useMutation(() => createPetMutation()).mutate({ body: { name: 'Rex' } });
+`,
+    );
+    expect(errors).toBe('');
+  });
+
+  it('keeps cookies out of query keys', async () => {
+    const code = await generate('query-cookies', {
+      filter: ({ id }) => id === 'getSession',
+      query: true,
+    });
+    expect(code).toContain('getSessionFn');
+    expect(code).not.toContain('getSessionOptions');
+  });
+
   it('attaches middleware in order', async () => {
     const code = await generate('middleware', {
       middleware: [

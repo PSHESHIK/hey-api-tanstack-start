@@ -1,7 +1,8 @@
 import { $, applyNaming, type IR } from '@hey-api/openapi-ts';
 
 import { type InputField, inputFields, isUpload, unsupportedReason } from './operation.js';
-import type { TanStackStartPlugin } from './types.js';
+import { addMutation, addQueryOptions } from './query.js';
+import type { PluginInstance, TanStackStartPlugin } from './types.js';
 
 /** Hey API leaves cookies out of its types, so spell them out. */
 function cookiesType({ parameters, required }: InputField) {
@@ -15,8 +16,6 @@ function cookiesType({ parameters, required }: InputField) {
   }
   return $.type.object().prop('cookies', (p) => p.required(required).type(cookies));
 }
-
-type PluginInstance = Parameters<TanStackStartPlugin['Handler']>[0]['plugin'];
 
 interface RequestInput {
   cookies: InputField | undefined;
@@ -86,7 +85,7 @@ function inputType(
 }
 
 export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
-  const { filter, naming, strict } = plugin.config;
+  const { filter, naming, query, strict } = plugin.config;
   const { createServerFn, fromFormData, TypedFormData } = plugin.imports;
   const middlewareSymbols = Object.values(plugin.imports.middleware);
   const responseStyle = plugin.getPluginOrThrow('@hey-api/sdk').config.responseStyle;
@@ -126,7 +125,8 @@ export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
 
       // `GET` server functions carry their input in the URL, which ends up in
       // logs and browser history. Cookies are often secrets, so send those by `POST`.
-      const isGet = (operation.method === 'get' || operation.method === 'head') && !cookies;
+      const isRead = operation.method === 'get' || operation.method === 'head';
+      const isGet = isRead && !cookies;
       const serverFnOptions = $.object().prop('method', $.literal(isGet ? 'GET' : 'POST'));
       if (!strict) serverFnOptions.prop('strict', $.literal(false));
 
@@ -167,6 +167,18 @@ export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
         statement.doc(docs.join('\n\n').replaceAll('*/', '*\\/').split('\n'));
       }
       plugin.node(statement);
+
+      // Query keys can end up in the HTML of the page, so keep cookies out of
+      // them. Files don't work as keys either.
+      if (!query || (isRead && (cookies || upload))) return;
+      const addHelper = isRead ? addQueryOptions : addMutation;
+      addHelper(plugin, {
+        inputRequired: input.required,
+        inputType: fields.length ? inputType(plugin, operation, input) : undefined,
+        operation,
+        serverFn: symbol,
+        upload,
+      });
     },
     { order: 'declarations' },
   );

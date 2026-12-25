@@ -17,6 +17,6 @@ export default defineConfig({
       },
     },
     { name: '@hey-api/sdk', validator: true },
-    tanstackStart(),
+    tanstackStart({ query: true }),
   ],
 });

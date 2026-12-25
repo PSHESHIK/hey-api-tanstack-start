@@ -2,7 +2,7 @@
 
 A [Hey API](https://heyapi.dev) plugin that generates type-safe [TanStack Start](https://tanstack.com/start) server functions from your OpenAPI spec, so you don't have to write them by hand.
 
-> **Early release (v0.2).** Hey API marks its plugin API as unstable, so this plugin is pinned to `@hey-api/openapi-ts` 0.99.x. This is a community project, not affiliated with Hey API or TanStack.
+> **Early release (v0.3).** Hey API marks its plugin API as unstable, so this plugin is pinned to `@hey-api/openapi-ts` 0.99.x. This is a community project, not affiliated with Hey API or TanStack.
 
 ## Why
 
@@ -58,6 +58,37 @@ export const Route = createFileRoute('/pets/$petId')({
 
 There is a full app in [`examples/basic`](examples/basic).
 
+### TanStack Query
+
+Hey API's own TanStack Query plugin calls your API straight from the browser. To go through the server functions instead, install `@tanstack/react-query` and turn on `query`:
+
+```ts
+tanstackStart({ query: true });
+```
+
+You then get `getPetOptions(input)` for every `GET` and `HEAD` operation, and `createPetMutation()` for the rest:
+
+```tsx
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { createPetMutation, listPetsOptions } from '../client/tanstack-start.gen';
+
+const queryClient = useQueryClient();
+const pets = useQuery(listPetsOptions({ query: { limit: 50 } }));
+const createPet = useMutation({
+  ...createPetMutation(),
+  onSuccess: () => queryClient.invalidateQueries(listPetsOptions()),
+});
+
+createPet.mutate({ body: { name: 'Bella' } });
+```
+
+`listPetsOptions()` without an input matches every cached `listPets` query. When an operation needs an input, use its ID to do the same: `invalidateQueries({ queryKey: ['getPet'] })`.
+
+Upload mutations take the plain input and call `toFormData` for you. Read operations with cookie parameters get no Query helper, because query keys can end up in the page's HTML. Infinite queries are not generated.
+
+If your middleware throws redirects, or you want data loaded on the server to reach the browser, add [`@tanstack/react-router-ssr-query`](https://tanstack.com/router/latest/docs/integrations/query) as the example app does.
+
 ### File uploads
 
 TanStack Start can only send files as `FormData`. Wrap the input in `toFormData`, which keeps the type checking:
@@ -94,7 +125,7 @@ await getSessionFn({ data: { cookies: { session_id: id } } });
 
 ### Errors
 
-When the API answers with an error, the function throws the API's error body as it is. It is usually a plain object, not an `Error`.
+When the API answers with an error, the function throws the API's error body as it is. It is usually a plain object, not an `Error`, even though TanStack Query types `error` as one.
 
 ## Security
 
@@ -124,6 +155,7 @@ The generated code forwards only the body, path, query, headers and cookies your
 | `middleware` | `[]` | Middleware for every function, as `{ from, name }`. `from` is written as is, so make it relative to the generated file. |
 | `naming` | `'{{name}}Fn'` | Function name, as a template or a function. |
 | `framework` | `'react'` | `'react'` or `'solid'`. |
+| `query` | `false` | Also generate [TanStack Query helpers](#tanstack-query). |
 | `strict` | `false` | Set to `true` to turn on TanStack Start's serialization type check. It rejects `unknown`, which most real specs produce somewhere. |
 
 `GET` and `HEAD` operations become `GET` server functions. Everything else becomes `POST`, and so do operations with cookie parameters, because `GET` puts the input in the URL.
@@ -134,9 +166,9 @@ Binary responses and event streams are skipped, with a message that names each o
 
 ## What is tested
 
-CI type-checks the generated code with the fetch and axios clients, Zod, class-based SDKs and both response styles, and builds the React example. The Solid option is only type-checked.
+CI type-checks the generated code with the fetch and axios clients, Zod, class-based SDKs, both response styles and the TanStack Query helpers, and builds the React example. The Solid option is only type-checked.
 
-Checked once by hand for v0.2.1: the public specs of eight APIs, including GitHub, GitLab and Stripe, and live calls to crates.io and GitLab.
+Checked once by hand: the public specs of eight APIs, including GitHub, GitLab and Stripe (v0.3.0), and live calls to crates.io and GitLab (v0.2.1).
 
 ## Contributing
 
