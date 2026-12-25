@@ -89,18 +89,64 @@ export interface StreamCallOptions {
 /** How long events that already arrived get to come through after the connection ends. */
 const DRAIN_MS = 1000;
 
+export interface ReadEventsOptions {
+  /**
+   * How many times in a row to try again after the API or the connection fails.
+   * Every retry makes the call again, so leave this at 0 for calls that must not
+   * run twice, such as sending a prompt.
+   *
+   * @default 0
+   */
+  retries?: number;
+  /** Stops reading, and closes the connection. */
+  signal?: AbortSignal;
+}
+
 /**
  * Reads the events of a streaming server function. Leaving the loop or aborting
  * `signal` closes the connection.
- *
- * TanStack Start keeps a stream open and silent when its connection is lost or
- * aborted, so this watches the connection and ends the loop itself.
  */
 export async function* readEvents<T>(
   call: (options: StreamCallOptions) => Promise<ReadableStream<T>>,
-  signal?: AbortSignal,
+  { retries = 0, signal }: ReadEventsOptions = {},
 ): AsyncGenerator<T, void, undefined> {
-  if (signal?.aborted) return;
+  let failures = 0;
+  while (!signal?.aborted) {
+    try {
+      for await (const event of readConnection(call, signal)) {
+        failures = 0;
+        yield event;
+      }
+      return;
+    } catch (error) {
+      // Redirects and "not found" are thrown too, but are not errors.
+      if (failures >= retries || !(error instanceof Error)) throw error;
+      await sleep(Math.min(1000 * 2 ** failures, 30_000), signal);
+      failures++;
+    }
+  }
+}
+
+function sleep(ms: number, signal: AbortSignal | undefined) {
+  return new Promise<void>((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    signal?.addEventListener('abort', finish);
+  });
+}
+
+/**
+ * TanStack Start keeps a stream open and silent when its connection is lost or
+ * aborted, so this watches the connection and ends the loop itself.
+ */
+async function* readConnection<T>(
+  call: (options: StreamCallOptions) => Promise<ReadableStream<T>>,
+  signal: AbortSignal | undefined,
+): AsyncGenerator<T, void, undefined> {
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<T> | undefined;
   const stop = () => {
@@ -150,4 +196,27 @@ export async function* readEvents<T>(
     signal?.removeEventListener('abort', stop);
     stop();
   }
+}
+
+/**
+ * Turns a file from the SDK into a response that a server function can return.
+ * The file could be a web page that someone uploaded, so the headers keep a
+ * browser from running it as part of your app.
+ */
+export function toDownload(result: unknown): Response {
+  // The Axios client has the headers on the result itself.
+  const { data, headers, response } = result as {
+    data: BodyInit | null;
+    headers?: Record<string, string>;
+    response?: Response;
+  };
+  const source = new Headers(response?.headers ?? headers);
+  const target = new Headers({
+    'content-security-policy': 'sandbox',
+    'content-type': source.get('content-type') ?? 'application/octet-stream',
+    'x-content-type-options': 'nosniff',
+  });
+  const fileName = source.get('content-disposition')?.match(/;.*/)?.[0] ?? '';
+  target.set('content-disposition', `attachment${fileName}`);
+  return new Response(data, { headers: target });
 }

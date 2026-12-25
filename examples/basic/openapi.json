@@ -86,6 +86,33 @@
       }
     },
     "/pets/{petId}/photo": {
+      "get": {
+        "operationId": "getPhoto",
+        "summary": "Download the photo of a pet",
+        "parameters": [
+          {
+            "name": "petId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "operationId": "uploadPhoto",
         "summary": "Set the photo of a pet",

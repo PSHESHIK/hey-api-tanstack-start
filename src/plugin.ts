@@ -1,6 +1,6 @@
 import { $, applyNaming, type IR } from '@hey-api/openapi-ts';
 
-import { type InputField, inputFields, isEventStream, isUpload, unsupportedReason } from './operation.js';
+import { type InputField, inputFields, isDownload, isEventStream, isUpload } from './operation.js';
 import { addMutation, addQueryOptions } from './query.js';
 import type { PluginInstance, TanStackStartPlugin } from './types.js';
 
@@ -29,7 +29,7 @@ interface RequestInput {
  * the input comes from the browser, and the SDK also accepts options like
  * `baseUrl` that the browser must not control.
  */
-function requestOptions(plugin: PluginInstance, input: RequestInput, stream: boolean) {
+function requestOptions(plugin: PluginInstance, input: RequestInput) {
   const request = $.object().pretty();
   const pick = ({ key, parameters, required }: InputField) => {
     const picked = $.object().pretty();
@@ -57,12 +57,7 @@ function requestOptions(plugin: PluginInstance, input: RequestInput, stream: boo
     }
     request.prop('headers', picked);
   }
-  if (!stream) return request.prop('throwOnError', $.literal(true));
-  // Without a limit, the SDK retries failed streams forever.
-  return request
-    .prop('sseMaxRetryAttempts', $.literal(1))
-    .prop('onSseError', $('stream').attr('onSseError'))
-    .prop('signal', $('stream').attr('signal'));
+  return request;
 }
 
 function inputType(
@@ -91,20 +86,15 @@ function inputType(
 
 export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
   const { filter, naming, query, strict } = plugin.config;
-  const { createServerFn, fromFormData, toEventStream, TypedFormData } = plugin.imports;
+  const { createServerFn, fromFormData, toDownload, toEventStream, TypedFormData } = plugin.imports;
   const middlewareSymbols = Object.values(plugin.imports.middleware);
+  const isAxios = plugin.getPlugin('@hey-api/client-axios') !== undefined;
   const responseStyle = plugin.getPluginOrThrow('@hey-api/sdk').config.responseStyle;
 
   plugin.forEach(
     'operation',
     ({ operation }) => {
       if (!filter(operation)) return;
-
-      const reason = unsupportedReason(operation);
-      if (reason) {
-        console.warn(`[tanstack-start] skipped ${operation.id}: ${reason}`);
-        return;
-      }
 
       const fields = inputFields(operation);
       const cookies = fields.find((field) => field.key === 'cookies');
@@ -116,6 +106,23 @@ export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
       };
 
       const stream = isEventStream(operation);
+      const download = !stream && isDownload(operation);
+      const request = requestOptions(plugin, input);
+      if (stream) {
+        // Without a limit, the SDK retries failed streams forever.
+        request
+          .prop('sseMaxRetryAttempts', $.literal(1))
+          .prop('onSseError', $('stream').attr('onSseError'))
+          .prop('signal', $('stream').attr('signal'));
+      } else {
+        request.prop('throwOnError', $.literal(true));
+      }
+      if (download) {
+        if (isAxios) request.prop('responseType', $.literal('arraybuffer'));
+        else request.prop('parseAs', $.literal('stream'));
+        if (responseStyle === 'data') request.prop('responseStyle', $.literal('fields'));
+      }
+
       const callSdk = $.lazy((ctx) =>
         ctx
           .access(
@@ -125,7 +132,7 @@ export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
               resourceId: operation.id,
             }),
           )
-          .call(requestOptions(plugin, input, stream)),
+          .call(request),
       );
 
       // `GET` server functions carry their input in the URL, which ends up in
@@ -159,6 +166,8 @@ export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
       if (stream) {
         const open = $.func().param('stream').do($.return(callSdk));
         handlerFn.do($(toEventStream).call(open).return());
+      } else if (download) {
+        handlerFn.do($(toDownload).call($(callSdk).await()).return());
       } else if (responseStyle === 'data') {
         handlerFn.do($(callSdk).await().return());
       } else {
@@ -177,8 +186,8 @@ export const handler: TanStackStartPlugin['Handler'] = ({ plugin }) => {
       plugin.node(statement);
 
       // Query keys can end up in the HTML of the page, so keep cookies out of
-      // them. Files don't work as keys either, and streams can't be cached.
-      if (!query || stream || (isRead && (cookies || upload))) return;
+      // them. Files don't work as keys either, and streams and downloads can't be cached.
+      if (!query || stream || (isRead && (cookies || download || upload))) return;
       const addHelper = isRead ? addQueryOptions : addMutation;
       addHelper(plugin, {
         inputRequired: input.required,

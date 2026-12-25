@@ -2,7 +2,11 @@
 // secret token, which the browser never sees.
 import { createServer } from 'node:http';
 
-const pets = [{ id: 1, name: 'Rex' }, { id: 2, name: 'Milo' }];
+const pets = [
+  { id: 1, name: 'Rex' },
+  { id: 2, name: 'Milo' },
+];
+const photos = new Map();
 const watchers = new Set();
 const announce = (pet) => {
   for (const res of watchers) res.write(`data: ${JSON.stringify(pet)}\n\n`);
@@ -25,6 +29,16 @@ createServer(async (req, res) => {
     });
     return;
   }
+  if (req.method === 'GET' && req.url.endsWith('/photo')) {
+    const photo = photos.get(Number(req.url.split('/')[2]));
+    if (!photo) return send(404, { message: 'no photo' });
+    res.writeHead(200, {
+      'content-disposition': `inline; filename="${encodeURIComponent(photo.name)}"`,
+      'content-type': photo.type,
+    });
+    res.end(Buffer.from(await photo.arrayBuffer()));
+    return;
+  }
   if (req.method === 'PUT') {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -35,6 +49,7 @@ createServer(async (req, res) => {
     if (!pet) return send(404, { message: 'no such pet' });
     const photo = form.get('photo');
     pet.photo = `${photo.name}, ${photo.size} bytes`;
+    photos.set(pet.id, photo);
     announce(pet);
     return send(200, pet);
   }

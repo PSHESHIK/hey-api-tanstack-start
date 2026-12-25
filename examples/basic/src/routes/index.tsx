@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import {
   createPetMutation,
+  getPhotoFn,
   listPetsOptions,
   uploadPhotoMutation,
   watchPetsFn,
@@ -29,7 +30,8 @@ function Home() {
       <ul>
         {pets.map((pet) => (
           <li key={pet.id}>
-            {pet.name} {pet.photo && `(${pet.photo})`}{' '}
+            {pet.name}{' '}
+            {pet.photo && <button onClick={() => savePhoto(pet.id)}>Save {pet.photo}</button>}{' '}
             <input
               aria-label={`Photo of ${pet.name}`}
               type="file"
@@ -47,12 +49,24 @@ function Home() {
   );
 }
 
+async function savePhoto(petId: number) {
+  const response = await getPhotoFn({ data: { path: { petId } } });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(await response.blob());
+  link.download = `pet-${petId}`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
 function LatestChange() {
   const [message, setMessage] = useState('Nothing yet');
   useEffect(() => {
     const controller = new AbortController();
     const watch = async () => {
-      for await (const pet of readEvents(watchPetsFn, controller.signal)) {
+      for await (const pet of readEvents(watchPetsFn, {
+        retries: Infinity,
+        signal: controller.signal,
+      })) {
         setMessage(`${pet.name} was added or changed`);
       }
     };

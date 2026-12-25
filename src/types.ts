@@ -59,10 +59,7 @@ interface PluginName {
   name: 'tanstack-start';
 }
 
-export type UserConfig = PluginName &
-  Plugin.Hooks &
-  Plugin.UserExports &
-  Partial<Options>;
+export type UserConfig = PluginName & Plugin.Hooks & Plugin.UserExports & Partial<Options>;
 
 export type Config = PluginName & Plugin.Hooks & Plugin.Exports & Options;
 

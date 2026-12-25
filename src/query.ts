@@ -1,5 +1,6 @@
 import { $, applyNaming, type IR } from '@hey-api/openapi-ts';
 
+import { pageParameter } from './operation.js';
 import type { PluginInstance } from './types.js';
 
 interface QueryHelper {
@@ -40,6 +41,57 @@ export function addQueryOptions(
     );
   helper.do($(plugin.imports.queryOptions).call(options).return());
   addHelper(plugin, operation, '{{name}}Options', helper);
+
+  const page = pageParameter(operation);
+  if (inputType && page)
+    addInfiniteOptions(plugin, page, { inputRequired, inputType, operation, serverFn });
+}
+
+/** Adds `listPetsInfiniteOptions(input)`, for `useInfiniteQuery`. */
+function addInfiniteOptions(
+  plugin: PluginInstance,
+  page: string,
+  { inputRequired, inputType, operation, serverFn }: Omit<QueryHelper, 'upload'>,
+): void {
+  const input = $('input');
+  const query = $('input').attr('query').optional(!inputRequired);
+  const dataType = plugin.referenceSymbol({
+    category: 'type',
+    resource: 'operation',
+    resourceId: operation.id,
+    role: 'data',
+  });
+  const pageType = $.type('NonNullable')
+    .generic($.type.idx($.type(dataType), $.type.literal('query')))
+    .idx($.type.literal(page));
+  const request = $.object()
+    .prop(
+      'data',
+      $.object()
+        .spread(input)
+        .prop('query', $.object().spread(query).prop(page, $('pageParam'))),
+    )
+    .prop('signal', $('signal'));
+  const options = $.object()
+    .pretty()
+    .prop('queryKey', $.array($.literal(operation.id), $.literal('infinite'), $('input')))
+    .prop(
+      'queryFn',
+      $.func()
+        .param((p) =>
+          p.object('pageParam', 'signal').type(
+            $.type
+              .object()
+              .prop('pageParam', (t) => t.type(pageType))
+              .prop('signal', (t) => t.type('AbortSignal')),
+          ),
+        )
+        .do($(serverFn).call(request).return()),
+    );
+  const helper = $.func()
+    .param('input', (p) => p.optional(!inputRequired).type(inputType!))
+    .do(options.return());
+  addHelper(plugin, operation, '{{name}}InfiniteOptions', helper);
 }
 
 /** Adds `createPetMutation()`, for `useMutation`. */

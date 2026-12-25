@@ -3,9 +3,9 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { createClient, type UserConfig as HeyApiConfig } from '@hey-api/openapi-ts';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { defineConfig, type UserConfig } from '../src/index.js';
+import { defineConfig, preferEventStreams, type UserConfig } from '../src/index.js';
 
 const root = join(import.meta.dirname, '..');
 const tmp = join(root, '.tmp', 'test');
@@ -52,16 +52,12 @@ function typecheck(name: string, source: string) {
   }
 }
 
-const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
 let defaultCode: string;
-let defaultWarnings: Array<unknown>;
 
 beforeAll(async () => {
   rmSync(tmp, { force: true, recursive: true });
   mkdirSync(tmp, { recursive: true });
   defaultCode = await generate('default');
-  defaultWarnings = warn.mock.calls.map(([message]) => message);
 });
 afterAll(() => rmSync(tmp, { force: true, recursive: true }));
 
@@ -71,7 +67,7 @@ describe('tanstack-start plugin', () => {
     const errors = typecheck(
       'default',
       `import { readEvents, toFormData } from 'hey-api-tanstack-start/runtime';
-import { chatFn, createPetFn, getHealthFn, getPetFn, getSessionFn, getThemeFn, listPetsFn, uploadPhotoFn, uploadRawFn, watchEventsFn } from './tanstack-start.gen';
+import { chatFn, createPetFn, getHealthFn, getPetFn, getPhotoFn, getSessionFn, getThemeFn, listPetsFn, uploadPhotoFn, uploadRawFn, watchEventsFn } from './tanstack-start.gen';
 const file = new File(['x'], 'x.png');
 await uploadPhotoFn({ data: toFormData({ body: { file }, path: { petId: 1 } }) });
 await uploadRawFn({ data: toFormData({ body: file, path: { petId: 1 } }) });
@@ -80,6 +76,7 @@ await uploadPhotoFn({ data: toFormData({ body: { file }, path: { petId: 'x' } })
 // @ts-expect-error file is required
 await uploadPhotoFn({ data: toFormData({ body: {}, path: { petId: 1 } }) });
 await getThemeFn();
+const photo: Blob = await (await getPhotoFn({ data: { path: { petId: 1 } } })).blob();
 for await (const event of readEvents(watchEventsFn)) event.trim();
 for await (const { text } of readEvents((options) => chatFn({ ...options, data: { body: { prompt: 'Hi' } } }))) text.trim();
 // @ts-expect-error prompt is a string
@@ -102,14 +99,6 @@ await createPetFn({ data: { baseUrl: 'https://evil.example', body: { name: 'Rex'
 `,
     );
     expect(errors).toBe('');
-  });
-
-  it('skips operations that cannot be serialized and says why', () => {
-    expect(defaultCode).not.toMatch(/getBadge|getPhoto/);
-    expect(defaultWarnings).toEqual([
-      '[tanstack-start] skipped getPhoto: binary responses are not supported yet',
-      '[tanstack-start] skipped getBadge: binary responses are not supported yet',
-    ]);
   });
 
   it('never spreads browser input into the SDK call', () => {
@@ -140,8 +129,8 @@ await createPetFn({ data: { baseUrl: 'https://evil.example', body: { name: 'Rex'
     expect(code).toMatchSnapshot();
     const errors = typecheck(
       'query',
-      `import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
-import { createPetMutation, getHealthOptions, getPetOptions, listPetsOptions, uploadPhotoMutation } from './tanstack-start.gen';
+      `import { QueryClient, useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
+import { createPetMutation, getHealthOptions, getPetOptions, listPetsInfiniteOptions, listPetsOptions, uploadPhotoMutation } from './tanstack-start.gen';
 const client = new QueryClient();
 const headers = { 'X-Tenant': 'a' };
 export const name: string = (await client.ensureQueryData(getPetOptions({ headers, path: { petId: 1 } }))).name;
@@ -154,7 +143,15 @@ export function usePets() {
   // @ts-expect-error name is a string
   create.mutate({ body: { name: 1 } });
   useMutation(uploadPhotoMutation()).mutate({ body: { file: new File(['x'], 'x.png') }, path: { petId: 1 } });
-  return { first, ok };
+  const pages = useInfiniteQuery({
+    ...listPetsInfiniteOptions({ query: { limit: 2 } }),
+    initialPageParam: 1,
+    getNextPageParam: (last, _pages, page = 1) => (last.length ? page + 1 : undefined),
+  });
+  const paged: string | undefined = pages.data?.pages[0]?.[0]?.name;
+  // @ts-expect-error page is a number
+  useInfiniteQuery({ ...listPetsInfiniteOptions(), initialPageParam: 'x', getNextPageParam: () => 1 });
+  return { first, ok, paged };
 }
 // @ts-expect-error input is required
 getPetOptions();
@@ -186,6 +183,17 @@ useMutation(() => createPetMutation()).mutate({ body: { name: 'Rex' } });
     });
     expect(code).toContain('getSessionFn');
     expect(code).not.toContain('getSessionOptions');
+  });
+
+  it('generates the stream when an endpoint also offers JSON', () => {
+    const content = { 'application/json': {}, 'text/event-stream': {} };
+    const chat = { operationId: 'chat', responses: { 200: { content } } };
+    const other = { operationId: 'other', responses: { 200: { content } } };
+    const patch = preferEventStreams(['chat']);
+    patch('post', '/chat', chat);
+    patch('post', '/other', other);
+    expect(Object.keys(chat.responses[200].content)).toEqual(['text/event-stream']);
+    expect(Object.keys(other.responses[200].content)).toHaveLength(2);
   });
 
   it('attaches middleware in order', async () => {
@@ -223,7 +231,8 @@ export const auth = createMiddleware({ type: 'function' }).server(({ next }) => 
         typecheck(
           name,
           `import { readEvents } from 'hey-api-tanstack-start/runtime';
-import { chatFn, getPetFn } from './tanstack-start.gen';
+import { chatFn, getPetFn, getPhotoFn } from './tanstack-start.gen';
+const photo: Blob = await (await getPhotoFn({ data: { path: { petId: 1 } } })).blob();
 for await (const { text } of readEvents((options) => chatFn({ ...options, data: { body: { prompt: 'Hi' } } }))) text.trim();
 const pet = await getPetFn({ data: { headers: { 'X-Tenant': 'a' }, path: { petId: 1 } } });
 export const name: string = pet.name;

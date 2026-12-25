@@ -85,7 +85,17 @@ createPet.mutate({ body: { name: 'Bella' } });
 
 `listPetsOptions()` without an input matches every cached `listPets` query. When an operation needs an input, use its ID to do the same: `invalidateQueries({ queryKey: ['getPet'] })`.
 
-Upload mutations take the plain input and call `toFormData` for you. Read operations with cookie parameters get no Query helper, because query keys can end up in the page's HTML. Event streams get none either, and infinite queries are not generated.
+Operations with a query parameter such as `page`, `cursor` or `offset` also get infinite options. Only you know how your API numbers its pages, so add that part yourself:
+
+```tsx
+const pets = useInfiniteQuery({
+  ...listPetsInfiniteOptions({ query: { limit: 50 } }),
+  initialPageParam: 1,
+  getNextPageParam: (lastPage, pages, page = 1) => (lastPage.length ? page + 1 : undefined),
+});
+```
+
+Upload mutations take the plain input and call `toFormData` for you. Some operations get no Query helper: reads with cookie parameters, because query keys can end up in the page's HTML, and reads that return a file or an event stream, because those can't be cached.
 
 If your middleware throws redirects, or you want data loaded on the server to reach the browser, add [`@tanstack/react-router-ssr-query`](https://tanstack.com/router/latest/docs/integrations/query) as the example app does.
 
@@ -115,6 +125,17 @@ If you use the Zod plugin, it [treats files as strings](https://github.com/hey-a
 
 Your server reads the whole upload into memory before it passes it on, so limit the request size if you accept large files.
 
+### File downloads
+
+Operations that respond with a file, or anything else that isn't JSON or text, return a `Response`:
+
+```ts
+const response = await getPhotoFn({ data: { path: { petId: 1 } } });
+const photo = await response.blob();
+```
+
+With the Fetch client the file streams through your server. With the Axios client your server reads it into memory first.
+
 ### Event streams
 
 Operations that respond with `text/event-stream` send their events to the browser as they arrive. Read them with `readEvents`:
@@ -133,11 +154,28 @@ If the operation has an input, pass it next to the options that `readEvents` giv
 readEvents((options) => chatFn({ ...options, data: { body: { prompt: 'Hi' } } }));
 ```
 
-Leaving the loop closes the connection, all the way to your API. To stop from outside the loop, for example when a component unmounts, pass an `AbortSignal` as the second argument. The [example app](examples/basic/src/routes/index.tsx) does this.
+Leaving the loop closes the connection, all the way to your API. To stop from outside the loop, for example when a component unmounts, pass an `AbortSignal`. The [example app](examples/basic/src/routes/index.tsx) does this.
 
-The loop throws when the API or the connection fails. It does not reconnect, so call `readEvents` again if you want that.
+The loop throws when the API or the connection fails. To reconnect instead, say how many times in a row to try:
 
-Some APIs, such as OpenAI's, offer JSON and a stream on the same endpoint. Hey API then generates the JSON version. Remove the JSON response with [`parser.patch`](https://heyapi.dev/openapi-ts/configuration/parser) to get the stream.
+```ts
+readEvents(watchPetsFn, { retries: 5, signal });
+```
+
+Every retry makes the call again, so don't use this for calls that must not run twice, such as sending a prompt. Events sent while the connection was down are missed. A stream that ends normally is not reopened.
+
+Some APIs, such as OpenAI's, offer JSON and a stream on the same endpoint. Hey API then generates the JSON version. List the operations you want as a stream:
+
+```ts
+import { defineConfig as tanstackStart, preferEventStreams } from 'hey-api-tanstack-start';
+
+export default defineConfig({
+  // ...
+  parser: { patch: { operations: preferEventStreams(['createChatCompletion']) } },
+});
+```
+
+You still have to ask the API for a stream the way it expects, such as with `stream: true` in the body.
 
 ### Cookies
 
@@ -149,7 +187,7 @@ await getSessionFn({ data: { cookies: { session_id: id } } });
 
 ### Errors
 
-When the API answers with an error, the function throws the API's error body as it is. It is usually a plain object, not an `Error`, even though TanStack Query types `error` as one.
+When the API answers with an error, the function throws the API's error body as it is. It is usually a plain object, not an `Error`, even though TanStack Query types `error` as one. With the Axios client it is Axios's own error instead.
 
 ## Security
 
@@ -184,15 +222,11 @@ The generated code forwards only the body, path, query, headers and cookies your
 
 `GET` and `HEAD` operations become `GET` server functions. Everything else becomes `POST`, and so do operations with cookie parameters, because `GET` puts the input in the URL.
 
-## Not supported yet
-
-Binary responses are skipped, with a message that names each one.
-
 ## What is tested
 
-CI type-checks the generated code with the fetch and axios clients, Zod, class-based SDKs, both response styles and the TanStack Query helpers, and builds the React example. The Solid option is only type-checked.
+CI type-checks the generated code with the fetch and axios clients, Zod, class-based SDKs, both response styles and the TanStack Query helpers, and builds the React example. The Solid option is type-checked too.
 
-Checked once by hand: the public specs of eight APIs, including GitHub, GitLab and Stripe (v0.4.0), and live calls to crates.io and GitLab (v0.2.1).
+Checked once by hand: the public specs of eight APIs, including GitHub, GitLab and Stripe (v0.4.0), a Solid app in a browser (v0.4.0), and live calls to crates.io and GitLab (v0.2.1).
 
 ## Contributing
 

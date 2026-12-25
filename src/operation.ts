@@ -4,8 +4,8 @@ type ParameterGroup = keyof IR.ParametersObject;
 
 const isBinary = (schema: IR.SchemaObject) => schema.format === 'binary';
 
-/** Media types that the Hey API clients return as a `Blob`. */
-const binaryMediaType = /^(audio|image|video)\/|^application\/(gzip|octet-stream|pdf|zip)\b/;
+/** Media types that the Hey API clients read as a `Blob`. JSON is the exception. */
+const fileMediaType = /^(?!application\/json)(application|audio|image|video)\/(?!.*\+json\b)/;
 
 /** Uploads travel as `FormData`, because files can't be serialized any other way. */
 export function isUpload({ body }: IR.OperationObject): boolean {
@@ -20,15 +20,19 @@ export function isEventStream({ responses }: IR.OperationObject): boolean {
   );
 }
 
-/** Why an operation can't cross the server function boundary, if it can't. */
-export function unsupportedReason(operation: IR.OperationObject): string | undefined {
-  for (const [status, response] of Object.entries(operation.responses ?? {})) {
-    if (!response || !(status.startsWith('2') || status === 'default')) continue;
-    if (isBinary(response.schema) || binaryMediaType.test(response.mediaType ?? '')) {
-      return 'binary responses are not supported yet';
-    }
-  }
-  return undefined;
+/** Whether the operation responds with a file, or anything else that isn't JSON or text. */
+export function isDownload({ responses }: IR.OperationObject): boolean {
+  return Object.entries(responses ?? {}).some(
+    ([status, response]) =>
+      response &&
+      (status.startsWith('2') || status === 'default') &&
+      (isBinary(response.schema) || fileMediaType.test(response.mediaType ?? '')),
+  );
+}
+
+/** Name of the query parameter that selects the page, if there is one. */
+export function pageParameter({ parameters }: IR.OperationObject): string | undefined {
+  return Object.values(parameters?.query ?? {}).find((param) => param.pagination === true)?.name;
 }
 
 export interface InputField {
