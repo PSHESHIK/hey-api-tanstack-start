@@ -4,6 +4,10 @@ A [Hey API](https://heyapi.dev) plugin that generates type-safe [TanStack Start]
 
 > **Early release (v0.4).** Hey API marks its plugin API as unstable, so this plugin is pinned to `@hey-api/openapi-ts` 0.99.x. This is a community project, not affiliated with Hey API or TanStack.
 
+[![The example app: a dog and a cat as cards, a form for adding a pet, and a list of latest changes](examples/basic/screenshot.png)](examples/basic)
+
+The [example app](examples/basic) lists pets, adds them, uploads and downloads photos, and shows changes live, all through generated server functions.
+
 ## Why
 
 Server functions let your app call an API from the server, so API tokens never reach the browser. Without a generator you write one wrapper per endpoint:
@@ -55,8 +59,6 @@ export const Route = createFileRoute('/pets/$petId')({
   loader: ({ params }) => getPetFn({ data: { path: { petId: Number(params.petId) } } }),
 });
 ```
-
-There is a full app in [`examples/basic`](examples/basic).
 
 ### TanStack Query
 
